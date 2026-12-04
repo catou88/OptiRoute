@@ -41,11 +41,16 @@ unchanged. That also means a fresh copy of the project skips tuning when the log
 
 `tune --family logistic` tunes one family. The others are `davidson`, `boosting` and `forest`.
 
-To open the dashboard after `select` has finished:
+To open the website after `select` has finished, run this and go to http://localhost:8000:
 
 ```bash
-uv run streamlit run app/dashboard.py
+uv run uvicorn --app-dir app server:app
 ```
+
+There is also a simpler Streamlit dashboard with the same results: `uv run streamlit run app/dashboard.py`.
+
+The website uses [three.js](https://threejs.org) and [Motion](https://motion.dev) (MIT), bundled in `app/static/vendor.js`, and
+the [Mona Sans](https://github.com/github/mona-sans) font (SIL Open Font License). The team logo is in `app/static/brand/`.
 
 To rerun the data exploration notebook:
 
@@ -110,6 +115,6 @@ the validation result of any model that could be chosen. The earlier runs are st
   shows how precise it is. An interval that includes zero means that no gain was detected, not that there is none.
 - Any gain is expected to be small, and the test set may be too small to detect it.
 - Validation scores were used to choose the model, so they are optimistic.
-- The results apply to the pairs of chatbots that Arena showed. The dashboard can also rank many chatbots for a prompt, but
+- The results apply to the pairs of chatbots that Arena showed. The website can also rank many chatbots for a prompt, but
   those rankings were not tested.
 - They do not show that choosing chatbots this way would make people more satisfied.
