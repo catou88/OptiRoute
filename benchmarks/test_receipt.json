@@ -1,0 +1,13 @@
+{
+  "receipt_sha256": "5dd617f5eac418acaf869336996b0c6048d2e8ebcc96ed6732388671eb281b6d",
+  "timestamp": "2026-12-04T10:07:25+00:00",
+  "data_sha256": "0692154aaf20fc6649090c3f49b6b5dd1e693a765ecb5f0856ae0da5946f5be2",
+  "split_sha256": "2e14dbb6250c9c1af631a343825d1429bf6ba9cae396a1cce2162b1f8ce9db56",
+  "code_sha256": "6a95410d0997e9d79ac8995f8153e709bbe1f2644bd8eca3965fd62a7fb3ef26",
+  "family": "logistic",
+  "feature_set": "eng",
+  "params": {
+    "C": 1.0
+  },
+  "seed": 242
+}
