@@ -1,0 +1,6 @@
+# Keep the dashboard reachable from this computer only
+[server]
+address = "localhost"
+
+[browser]
+gatherUsageStats = false
