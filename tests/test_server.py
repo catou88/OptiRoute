@@ -29,7 +29,7 @@ def post(client, name, **body):
 
 def test_page_and_setup(client):
     page = client.get("/")
-    assert "Calgorithms" in page.text and page.headers["cache-control"] == "no-cache"
+    assert "OptiRoute" in page.text and page.headers["cache-control"] == "no-cache"
     setup = client.get("/api/setup").json()
     assert setup["models"] == MODELS and setup["excluded"] == ["tiny-model"] and setup["splits"] == ["val", "test"]
 
@@ -61,6 +61,19 @@ def test_compare_counts_votes_from_either_side(client):
 def test_problems_are_explained(client, name, body, message):
     status, result = post(client, name, **body)
     assert status == 400 and message in result["error"]
+
+
+@pytest.mark.parametrize("name, body", [
+    ("results", '{"split": "train"}'), ("results", "[]"), ("results", "{"), ("rank", '{"prompt": 5}'), ("rank", '{"words": "Hi"}'),
+])
+def test_bad_requests_are_refused(client, name, body):
+    assert client.post(f"/api/{name}", content=body).status_code == 400
+
+
+@pytest.mark.parametrize("tie", ["NaN", "1e999", "-1"])
+def test_impossible_tie_values_are_refused(client, tie):
+    response = client.post("/api/sensitivity", content=f'{{"split": "val", "tau": 0, "tie": {tie}}}')
+    assert response.status_code == 400 and "between 0 and 1" in response.json()["error"]
 
 
 def test_tie_value_moves_scores_but_not_the_gain(client):

@@ -4,6 +4,7 @@ Run it with: uv run uvicorn --app-dir app server:app
 Restart it to pick up new results.
 """
 from functools import lru_cache
+from inspect import signature
 from pathlib import Path
 
 import numpy as np
@@ -29,6 +30,7 @@ from optiroute.evaluation import (
 )
 from optiroute.router import Router
 
+SPLITS = ["val", "test"]
 MIN_SCORED = 30   # below this, a what-if result is not worth showing
 
 
@@ -42,7 +44,7 @@ def router():
 @lru_cache
 def predictions():
     """Stored predictions by split. Test results older than the model are left out."""
-    paths = {s: common.ARTIFACTS / f"predictions_{s}.parquet" for s in ["val", "test"]}
+    paths = {s: common.ARTIFACTS / f"predictions_{s}.parquet" for s in SPLITS}
     model_time = (common.ARTIFACTS / "final_model.joblib").stat().st_mtime
     if paths["test"].exists() and paths["test"].stat().st_mtime < model_time:
         del paths["test"]
@@ -73,9 +75,9 @@ def rank(prompt, models=None):
     first, second = np.triu_indices(len(order), k=1)
     index = np.array([r.model_names.index(m) for m in order])
     p = r._predict(r.saved["model"], index[first], index[second], r._features(prompt))
-    preference = p[:, 0] + 0.5 * p[:, 2]
+    preference = (p[:, 0] + 0.5 * p[:, 2]).round(6)
     return {"category": task_category(prompt), "strongest": order[0], "ranking": ranking.to_dict("records"),
-            "order": order, "pairs": preference.round(3).tolist(),     # stronger model over weaker, row by row
+            "order": order, "pairs": preference.tolist(),              # stronger model over weaker, row by row
             "n_changed": int((preference < 0.5).sum())}
 
 
@@ -111,7 +113,7 @@ def analytics(n_models=10):
 def finding(gain, lo, hi):
     """What the interval supports, whichever way the result went."""
     if lo == hi == 0:
-        return "Using the prompt never changed the choice, so there was no gain to measure."
+        return "Using the prompt made no difference to the score."
     if lo > 0:
         return "Using the prompt scored higher than always choosing the stronger model."
     if hi < 0:
@@ -133,6 +135,8 @@ def results(split):
 
 def sensitivity(split, tie, tau, models=None):
     """Score the stored predictions again under different assumptions. Nothing is retrained."""
+    if not 0 <= tie <= 1:
+        raise ValueError("A tie must be worth between 0 and 1.")
     data = predictions()[split]
     if models:
         router().check_supported(models)
@@ -165,10 +169,27 @@ def records(table):
 
 # ---------- Web ----------
 
+TYPES = {"prompt": str, "a": str, "b": str, "split": str, "tie": (int, float), "tau": (int, float), "models": list}
+
+
+async def read_arguments(request, function):
+    """The request's JSON, checked against what `function` takes."""
+    arguments = await request.json() if request.method == "POST" else {}
+    signature(function).bind(**arguments)
+    if not all(isinstance(value, TYPES[name]) for name, value in arguments.items()):
+        raise TypeError
+    if arguments.get("split", "val") not in SPLITS:
+        raise ValueError
+    return arguments
+
+
 def api(function):
     """Call `function` with the request's JSON. Its ValueErrors are written for people, so show them."""
     async def endpoint(request):
-        arguments = await request.json() if request.method == "POST" else {}
+        try:
+            arguments = await read_arguments(request, function)
+        except (TypeError, ValueError):
+            return JSONResponse({"error": "The server could not read that request."}, 400)
         try:
             return JSONResponse(await run_in_threadpool(function, **arguments))
         except FileNotFoundError:
