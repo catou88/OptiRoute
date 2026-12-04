@@ -1,0 +1,64 @@
+{
+  "rows": {
+    "raw": 57477,
+    "single_turn": 49938,
+    "multi_turn_dropped": 7539,
+    "unique_ids": true,
+    "max_text_chars": 12000
+  },
+  "labels": {
+    "rows_not_exactly_one_winner": 0,
+    "rows_same_model_both_sides": 0,
+    "winner_shares": {
+      "A": 0.3466698706395931,
+      "B": 0.3401217509712043,
+      "tie": 0.3132083783892026
+    }
+  },
+  "duplicates": {
+    "unique_exact_prompts": 44256,
+    "rows_with_a_repeated_exact_prompt": 8768,
+    "unique_canonical_prompts": 43380,
+    "groups_after_near_duplicate_merge": 39708,
+    "canonical_prompts_merged_by_similarity": 3672,
+    "rows_in_groups_with_more_than_one_row": 14542,
+    "largest_group_rows": 145,
+    "groups_with_several_canonical_prompts": 2056
+  },
+  "models": {
+    "n_models": 64,
+    "rows_per_model_min": 91,
+    "rows_per_model_median": 1158.0,
+    "rows_per_model_max": 6416,
+    "models_under_min_rows": [
+      "mistral-7b-instruct-v0.2"
+    ],
+    "models_under_min_opponents": []
+  },
+  "pairs": {
+    "n_pairs": 1273,
+    "possible_pairs": 2016,
+    "rows_per_pair_median": 17.0,
+    "rows_per_pair_max": 935,
+    "pairs_with_under_5_rows": 231
+  },
+  "connectivity": {
+    "n_components": 1,
+    "component_sizes": [
+      64
+    ]
+  },
+  "eligibility": {
+    "min_rows": 100,
+    "min_opponents": 5,
+    "n_eligible": 63,
+    "excluded_models": [
+      "mistral-7b-instruct-v0.2"
+    ],
+    "ineligible_rows_by_split": {
+      "test": 15,
+      "train": 66,
+      "val": 10
+    }
+  }
+}
