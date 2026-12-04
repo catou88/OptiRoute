@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>OptiRoute by Calgorithms</title>
+  <title>OptiRoute</title>
   <meta name="description" content="Predict which chatbot people would prefer for a prompt, and see whether reading the prompt helps.">
   <meta name="theme-color" content="#000000">
   <link rel="icon" href="brand/mark.svg">
@@ -15,7 +15,7 @@
 <a class="skip" href="#demo">Skip to the demo</a>
 
 <header class="top" id="top">
-  <a class="brand" href="#start"><img src="brand/calgorithms.svg" alt="Calgorithms" width="151" height="26"></a>
+  <a class="brand" href="#start" aria-label="OptiRoute"><img src="brand/optiroute.svg" alt="" width="24" height="24"><span>OptiRoute</span></a>
   <nav aria-label="Sections">
     <a href="#demo">Demo</a><a href="#analytics">Analytics</a><a href="#evaluations">Evaluations</a><a href="#whatif">What if</a>
   </nav>
@@ -26,22 +26,22 @@
     <div class="backdrop"><canvas id="relief" aria-hidden="true"></canvas></div>
 
     <section class="hero" data-view="hero">
-      <h1>The best chatbot depends on your prompt. Or does it?</h1>
+      <h1>The best chatbot depends on your prompt. <span>Or does it?</span></h1>
       <p>OptiRoute learned from people&rsquo;s votes on Chatbot Arena to predict which chatbot they would prefer. Try it, then see whether reading the prompt really helps.</p>
       <p class="actions"><a class="button" href="#demo">Try the demo</a><a href="#evaluations">See the evaluation</a></p>
     </section>
 
     <section class="beat" data-view="matchup">
       <div><h2>Every pin is a matchup</h2>
-      <p>Two chatbots, one prompt. <span id="spot">The lit pin is one pairing.</span> A taller pin means people are more likely to prefer the first one.</p></div>
+      <p>Two chatbots, one prompt. <span id="spot">The lit pin is one pairing.</span> Level with the rest means an even match. Taller means people are more likely to prefer the first one.</p></div>
     </section>
     <section class="beat right" data-view="slope">
       <div><h2>Strength shapes the field</h2>
-      <p>Line the chatbots up from strongest to weakest and the pins form a slope. The model expects strong chatbots to beat weak ones, almost whatever you ask.</p></div>
+      <p>Line the chatbots up by strength and the pins form a slope. Tall, pale pins are likely wins for the first chatbot. Short, dark pins are likely losses. Your prompt barely moves them.</p></div>
     </section>
     <section class="beat" data-view="prompt">
-      <div><h2>Your prompt tips the close ones</h2>
-      <p>Gold pins are matchups where reading the prompt changes the model&rsquo;s pick. <span id="tipped"></span></p></div>
+      <div><h2>Your prompt changes a few picks</h2>
+      <p>Gold pins are matchups where reading the prompt changes the model&rsquo;s pick. <span id="tipped"></span> A different pick is not always a better one.</p></div>
     </section>
 
     <section id="demo" class="demo" data-view="demo">
@@ -49,7 +49,7 @@
         <h2>Try it with your prompt</h2>
         <p id="problem" class="error" role="alert" hidden></p>
         <label for="prompt">Your prompt</label>
-        <textarea id="prompt" rows="4" maxlength="20000" spellcheck="false">Write a Python function that checks whether a string is a palindrome.</textarea>
+        <textarea id="prompt" rows="2" maxlength="20000" spellcheck="false">Write a Python function that checks whether a string is a palindrome.</textarea>
         <div class="examples" role="group" aria-label="Example prompts">
           <button type="button" data-prompt="Write a Python function that checks whether a string is a palindrome.">Code</button>
           <button type="button" data-prompt="If a train leaves at 3:40 pm and travels 210 km at 84 km/h, when does it arrive? Show your work.">Math</button>
@@ -58,8 +58,15 @@
         </div>
         <p id="ask-error" class="error" role="alert" hidden></p>
         <div id="answer" class="answer" aria-live="polite"></div>
-        <p class="key">Each pin is two chatbots head to head, and every pairing appears twice, once from each side. Hover over a pin to read it, drag to turn the graph, or click to compare the pair.</p>
+        <p class="key mouse">Hover over a pin to read it, drag to turn the graph, or click to compare the pair.</p>
+        <p class="key touch"><a href="#compare">Compare any two chatbots</a></p>
       </div>
+    </section>
+
+    <section id="verdict" class="beat" data-view="verdict">
+      <div><h2>So are they better picks?</h2>
+      <p id="verdict-text"></p>
+      <p><a href="#evaluations">See the evaluation</a></p></div>
     </section>
   </div>
 
@@ -68,6 +75,7 @@
       <h2>The full ranking</h2>
       <details class="pool" id="rank-pool"></details>
     </div>
+    <p class="for">For the prompt <q class="typed"></q> <a href="#demo">Change it</a></p>
     <p class="note" id="ranking-note"></p>
     <div class="scroll">
       <table id="ranking-table">
@@ -78,13 +86,13 @@
         <tbody></tbody>
       </table>
     </div>
-    <button type="button" id="more" class="quiet" aria-expanded="false"></button>
+    <button type="button" id="more" class="quiet" aria-expanded="false" hidden></button>
   </section>
 
   <section id="compare" class="compare">
     <div class="choose">
       <h2>Compare two models</h2>
-      <p>Uses the prompt you typed above. You can also click any pin in the 3D graph.</p>
+      <p class="for">For the prompt <q class="typed"></q> <a href="#demo">Change it</a></p>
       <div class="selects">
         <label>First model <select id="model-a"></select></label>
         <label>Second model <select id="model-b"></select></label>
@@ -97,6 +105,7 @@
 
   <section id="analytics" class="analytics">
     <h2>What people voted for</h2>
+    <p id="analytics-error" class="error" role="alert" hidden></p>
     <p class="lead" id="analytics-lead"></p>
     <h3>Score by task type, for the ten strongest chatbots</h3>
     <div class="scroll"><table id="heat"></table></div>
@@ -108,6 +117,7 @@
       <h2>Does reading the prompt help?</h2>
       <fieldset class="switch" id="split"><legend>Comparisons</legend></fieldset>
     </div>
+    <p id="results-error" class="error" role="alert" hidden></p>
     <p class="finding" id="finding"></p>
     <p class="note" id="split-note"></p>
     <div class="columns">
@@ -137,7 +147,7 @@
     </div>
     <h3>Do the predicted chances match what happened?</h3>
     <div id="calibration" class="calibration"></div>
-    <p class="note">Larger dots cover more comparisons. Dots near the line mean the predictions can be taken at face value.</p>
+    <p class="note">Larger dots cover more comparisons. On the line, the prediction matched what happened. Above it, the outcome was more common than predicted.</p>
   </section>
 
   <section id="whatif" class="whatif">
@@ -158,8 +168,8 @@
   </section>
 
   <section class="close">
-    <svg class="big" viewBox="0 0 63 63" aria-hidden="true"><rect x="0" y="16" width="8" height="31"/><rect x="11" y="4" width="8" height="55"/><rect x="22" y="0" width="8" height="19"/><rect x="22" y="44" width="8" height="19"/><rect x="33" y="0" width="8" height="19"/><rect x="33" y="44" width="8" height="19"/><rect x="44" y="4" width="8" height="18"/><rect x="44" y="41" width="8" height="18"/><rect x="55" y="39" width="8" height="9"/><rect x="55" y="13" width="8" height="11" class="gold"/></svg>
-    <h2>Made by Calgorithms</h2>
+    <svg class="big" viewBox="0 0 63 63" aria-hidden="true"><rect x="0" y="16" width="8" height="31"/><rect x="11" y="4" width="8" height="55"/><rect x="22" y="0" width="8" height="19"/><rect x="22" y="44" width="8" height="19"/><rect x="33" y="0" width="8" height="19"/><rect x="33" y="44" width="8" height="19"/><rect x="44" y="4" width="8" height="55"/><rect x="55" y="16" width="8" height="31" class="gold"/></svg>
+    <h2>OptiRoute</h2>
     <p id="about"></p>
     <a class="button" href="#demo">Try another prompt</a>
   </section>

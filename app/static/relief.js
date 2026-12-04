@@ -17,9 +17,10 @@ const mix = (a, b, t) => a + (b - a) * t;
 export const VIEWS = {
   hero:    { tilt: 0.24, turn: 0.5, zoom: 0.72, x: 0.2, y: -0.31, rise: 1, gold: 1, sink: 0, spot: 0 },
   matchup: { tilt: 0.42, turn: -1.85, zoom: 0.92, x: 0.25, y: 0.02, rise: 0, gold: 0, sink: 0, spot: 1 },
-  slope:   { tilt: 0.42, turn: 0.2, zoom: 0.98, x: -0.19, y: -0.02, rise: 1, gold: 0, sink: 0, spot: 0 },
-  prompt:  { tilt: 0.95, turn: 0.55, zoom: 0.86, x: 0.18, y: 0, rise: 1, gold: 1, sink: 1, spot: 0 },
+  slope:   { tilt: 0.2, turn: -1.57, zoom: 1.08, x: -0.24, y: -0.02, rise: 1, gold: 0, sink: 0, spot: 0 },
+  prompt:  { tilt: 0.95, turn: 0.55, zoom: 0.86, x: 0.18, y: 0, rise: 1, gold: 1, sink: 0.45, spot: 0 },
   demo:    { tilt: 0.6, turn: 0, zoom: 0.86, x: 0.12, y: -0.02, rise: 1, gold: 1, sink: 0, spot: 0 },
+  verdict: { tilt: 0.3, turn: 0.5, zoom: 0.95, x: 0.25, y: -0.04, rise: 1, gold: 0, sink: 0, spot: 0 },
 };
 
 export function createRelief(canvas, { onHover, onPick }) {
@@ -29,10 +30,12 @@ export function createRelief(canvas, { onHover, onPick }) {
   const scene = new Scene();
   scene.background = new Color("#000");
   scene.fog = new Fog("#000", 1, 2);
-  scene.environment = new PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+  const reflect = () => { scene.environment = new PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture; };
+  reflect();
+  canvas.addEventListener("webglcontextrestored", () => { reflect(); request(); });
   scene.environmentIntensity = 0.2;
   const camera = new PerspectiveCamera(24, 1, 1, 600);
-  const key = new DirectionalLight("#ffffff", 4.2), rim = new DirectionalLight("#cdd6ea", 0.9);
+  const key = new DirectionalLight("#ffffff", 4.2), rim = new DirectionalLight("#e8e9ec", 0.9);
   key.position.set(-14, 34, -26);
   rim.position.set(30, 8, 8);
   scene.add(key, rim);
@@ -64,8 +67,7 @@ export function createRelief(canvas, { onHover, onPick }) {
       mesh.setColorAt(k, LOW);
     }
     [heights, glow, level, speed] = [0.5, 0, 0, 0].map((x) => new Float32Array(n * n).fill(x));
-    const row = Math.floor(n * 0.1);
-    spot = row * n + row + Math.max(1, row);
+    spot = Math.max(1, Math.floor(n * 0.4));                          // the strongest chatbot against a middling one
     hovered = -1;
     scene.add(mesh);
   }
@@ -74,10 +76,10 @@ export function createRelief(canvas, { onHover, onPick }) {
     const matrices = mesh.instanceMatrix.array, colors = mesh.instanceColor.array;
     for (let k = 0; k < n * n; k++) {
       const g = glow[k] * view.gold;
-      let h = mix(0.36, heights[k], view.rise);
+      let h = mix(0.5, heights[k], view.rise);
       h = mix(h, g > 0.02 ? h : 0.03, view.sink * (1 - g));
-      color.copy(LOW).lerp(HIGH, clamp((h - 0.06) / 0.86, 0, 1) ** 1.5).lerp(GOLD, g);
-      if (k === spot && view.spot > 0) { h = mix(h, 0.62, view.spot); color.lerp(LIT, view.spot); }
+      color.copy(LOW).lerp(HIGH, clamp((h - 0.06) / 0.86, 0, 1) ** 1.5 * mix(0.45, 1, view.rise)).lerp(GOLD, g);
+      if (k === spot && view.spot > 0) { h = mix(h, heights[k], view.spot); color.lerp(LIT, view.spot); }
       if (k === hovered) color.copy(LIT);
       matrices[k * 16 + 5] = Math.max(0.15, 0.4 + h * HEIGHT + level[k]);
       color.toArray(colors, k * 3);
@@ -113,7 +115,7 @@ export function createRelief(canvas, { onHover, onPick }) {
       .multiplyScalar(distance);
     camera.position.y += HEIGHT * 0.4;
     camera.lookAt(0, HEIGHT * 0.4, 0);
-    camera.setViewOffset(w, h, wide ? -w * view.x : 0, h * (wide ? view.y : 0.2 + view.y * 1.6), w, h);
+    camera.setViewOffset(w, h, wide ? -w * view.x : 0, wide ? h * view.y : h * 0.2 + view.y * 1350, w, h);
     camera.updateMatrixWorld();
     scene.fog.near = distance * 0.92;
     scene.fog.far = distance + SIZE * 1.25;
@@ -131,6 +133,7 @@ export function createRelief(canvas, { onHover, onPick }) {
       moving ||= view[k] !== goal[k];
     }
     moving = ripple() || moving;
+    rim.intensity = 0.9 * view.rise;                                 // a flat field would glare
     pins();
     aim();
     composer.render();
@@ -202,7 +205,7 @@ export function createRelief(canvas, { onHover, onPick }) {
 
   build(60);                                                          // a flat field until the first ranking arrives
   return {
-    spotlit: () => [Math.floor(spot / n), spot % n],
+    spotlit: () => ({ row: Math.floor(spot / n), column: spot % n, value: targetHeights[spot] }),
 
     // Blend two views. `nearest` decides what the pointer does.
     show(from, to, t, nearest) {

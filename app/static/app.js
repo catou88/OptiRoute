@@ -57,16 +57,16 @@ function showTip(html, event) {
   tip.style.transform = `translate(${Math.max(12, left)}px, ${Math.max(12, event.clientY - tip.offsetHeight - 14)}px)`;
 }
 
-// A drop-down list of models to tick. No ticks means every supported model.
+// A drop-down list of models to tick. Fewer than two ticks means every supported model.
 function modelPool(box, label, models, onChange) {
   box.innerHTML = `<summary></summary><div class="panel"><input type="search" placeholder="Find a model" aria-label="Find a model">
     <div class="list">${models.map((m) => `<label><input type="checkbox" value="${m}"> ${m}</label>`).join("")}</div>
     <button type="button" class="quiet">Use all models</button></div>`;
   const ticks = [...box.querySelectorAll("[type=checkbox]")];
-  const chosen = () => ticks.filter((t) => t.checked).map((t) => t.value);
+  const ticked = () => ticks.filter((t) => t.checked).map((t) => t.value);
   const refresh = () => {
-    const count = chosen().length;
-    box.querySelector("summary").textContent = `${label}: ${count ? `${count} chosen` : "all"}`;
+    const count = ticked().length;
+    box.querySelector("summary").textContent = `${label}: ${count > 1 ? `${count} chosen` : count ? "all, until you tick another" : "all"}`;
   };
   box.querySelector(".list").addEventListener("change", () => { refresh(); onChange(); });
   box.querySelector("button").addEventListener("click", () => {
@@ -82,7 +82,7 @@ function modelPool(box, label, models, onChange) {
     if (e.key === "Escape" && box.open) { box.open = false; box.querySelector("summary").focus(); }
   });
   refresh();
-  return chosen;
+  return () => (ticked().length > 1 ? ticked() : []);
 }
 
 function splitSwitch(box, splits, selected, onChange) {
@@ -122,9 +122,10 @@ function shareBar(shares, names, title) {
 function calibrationPlot(rows, title) {
   const place = (x) => 8 + 184 * x, flip = (y) => 192 - 184 * y;
   const most = Math.max(...rows.map((r) => r.n));
-  return `<figure><figcaption>${title}</figcaption><svg viewBox="-30 0 242 222" role="img" aria-label="${title}: predicted chance against how often it happened">
+  return `<figure><figcaption>${title}</figcaption><svg viewBox="-40 0 252 226" role="img" aria-label="${title}: predicted chance against how often it happened">
     ${[0, 0.5, 1].map((t) => `<path class="grid" d="M8 ${flip(t)}H192M${place(t)} 8V192"/>
       <text x="2" y="${flip(t) + 4}" text-anchor="end">${percent(t)}</text><text x="${place(t)}" y="208" text-anchor="middle">${percent(t)}</text>`).join("")}
+    <text x="100" y="221" text-anchor="middle">Predicted</text><text transform="translate(-29 100) rotate(-90)" text-anchor="middle">Happened</text>
     <path class="perfect" d="M8 192L192 8"/>
     ${rows.map((r) => `<circle cx="${place(r.predicted)}" cy="${flip(r.observed)}" r="${3.5 + 4.5 * Math.sqrt(r.n / most)}"
       data-tip="Predicted ${percent(r.predicted, 1)}, happened ${percent(r.observed, 1)}<br>${number(r.n)} comparisons"/>`).join("")}
@@ -145,15 +146,16 @@ function showRank(result) {
   relief?.update(order.length, pairs);
 
   if (relief) {
-    const [row, column] = relief.spotlit();
-    $("spot").textContent = `The lit pin is ${order[row]} against ${order[column]}.`;
+    const { row, column, value } = relief.spotlit();
+    $("spot").textContent = `The lit pin is ${order[row]} over ${order[column]}, at ${percent(value)}.`;
   }
   $("tipped").textContent = `For the prompt in the demo, that is ${number(n_changed)} of ${number(pairs.length)}.`;
 
-  const top = ranking[0];
-  const same = top.model === strongest ? "It is also the strongest model overall." : `The strongest model overall is ${strongest}.`;
-  $("answer").innerHTML = `<p><strong>${top.model}</strong> has the highest expected preference. ${same}</p>
-    <p class="changed"><i></i>Reading the prompt changes the pick in ${number(n_changed)} of ${number(pairs.length)} pairings. <a href="#evaluations">Does that help?</a></p>`;
+  const same = ranking[0].model === strongest ? "" : ` The strongest overall is ${strongest}.`;
+  $("answer").innerHTML = `<h3>Model estimate (hypothetical)</h3>
+    <ol>${ranking.slice(0, 5).map((r) => `<li><span>${r.model}</span> ${percent(r.score, 1)}</li>`).join("")}</ol>
+    <p>By average expected preference.${same}</p>
+    <p class="changed"><i></i>Reading the prompt changes the pick in ${number(n_changed)} of ${number(pairs.length)} pairings. <a href="#verdict">Does that help?</a></p>`;
 
   $("ranking-note").textContent = `This ranking of ${ranking.length} models is an extrapolation. The project only tested `
     + "choosing between two models that people had actually compared. Average expected preference is the chance of "
@@ -231,13 +233,13 @@ function showAnalytics(result) {
   $("heat").innerHTML = `<thead><tr><th scope="col">Chatbot</th>${tasks.map((t) =>
     `<th scope="col">${title(t.name)} <small>${number(t.n)} votes</small></th>`).join("")}</tr></thead>
     <tbody>${models.map((m, i) => `<tr><th scope="row">${m.model}</th>${m.scores.map((s, j) =>
-    `<td style="--s:${((s - lo) / (hi - lo)).toFixed(3)};--d:${i + j}"><span class="${s > mid(lo, hi) ? "dark" : ""}">${percent(s)}</span></td>`).join("")}</tr>`).join("")}</tbody>`;
+    `<td style="--s:${((s - lo) / (hi - lo)).toFixed(3)};--d:${i + j}"><span class="${(s - lo) / (hi - lo) > 0.45 ? "dark" : ""}">${percent(s)}</span></td>`).join("")}</tr>`).join("")}</tbody>`;
 }
-const mid = (lo, hi) => lo + (hi - lo) * 0.55;
 
 // ---------- Evaluations ----------
 
 function showResults(split, result) {
+  for (const part of document.querySelectorAll("#evaluations > :not(.head, .error)")) part.classList.toggle("stale", !result);
   if (!result) return;
   const { policies, categories, calibration, n } = result;
   const ml = policies.find((p) => p.policy === "ml");
@@ -249,7 +251,7 @@ function showResults(split, result) {
     + (setup.splits.includes("test") ? "" : " The final test has not been run yet.");
   gainPlot($("policies"), Object.keys(POLICIES).map((name) => {
     const row = policies.find((p) => p.policy === name);
-    return { ...row, gold: name === "ml", label: POLICIES[name], detail: `switches ${percent(row.switch_rate, 1)}` };
+    return { ...row, gold: name !== "simple", label: POLICIES[name], detail: `switches ${percent(row.switch_rate, 1)}` };
   }));
   $("same-choices").hidden = result.tau !== 0;
   gainPlot($("categories"), categories.map((c) => ({ ...c, gold: true, label: c.group[0].toUpperCase() + c.group.slice(1), detail: number(c.n) })));
@@ -262,8 +264,17 @@ function showResults(split, result) {
     .map(([outcome, title]) => calibrationPlot(calibration.filter((c) => c.outcome === outcome), title)).join("");
 }
 
+function showVerdict(split, result) {
+  if (!result) return;
+  if (split === "test") finalGain = points(result.policies.find((p) => p.policy === "threshold").gain);
+  const ml = result.policies.find((p) => p.policy === "ml");
+  $("verdict-text").innerHTML = `<strong>${result.finding}</strong> Over ${number(result.n)} recorded votes, the gain was ${points(ml.gain)} points
+    per 100 comparisons (95% range ${points(ml.gain_lo)} to ${points(ml.gain_hi)}).`;
+}
+
 // ---------- What if ----------
 
+let finalGain = "";
 const tauText = (t) => (t === 1 ? "Never switch" : percent(t, 1));
 
 function showWhatif(split, tau, result) {
@@ -273,19 +284,20 @@ function showWhatif(split, tau, result) {
     <p class="finding">${result.finding}</p>
     <p class="note">${split === "test"
     ? "<strong>Exploratory.</strong> Do not choose settings from test results: the test data is only a fair check if nothing was tuned on it."
-    : "Validation comparisons were used to choose the model and its threshold, so these results are probably optimistic."}</p>
+    : "Validation comparisons were used to choose the model and its threshold, so these results are probably optimistic." + (finalGain ? ` On the final test the gain was ${finalGain}.` : "")}</p>
     <p>Over ${number(result.n)} comparisons the router scored ${percent(result.router, 1)} and the baseline ${percent(result.baseline, 1)}.
       It switched ${percent(result.switch_rate, 1)} of the time, for a gain of ${points(result.gain)} points
       (95% range ${points(result.gain_lo)} to ${points(result.gain_hi)}).</p>
-    <h4>Gain at each switching threshold</h4><div class="plot" id="thresholds"></div>
+    <h4>Gain at each switching threshold</h4>
     <p class="note">Picking the best-looking row overstates the gain. Ranges are approximate.</p>
+    <div class="plot" id="thresholds"></div>
     <h4>What a tie is worth</h4>
     <div class="scroll"><table class="ties"><thead><tr><th scope="col">A tie is worth</th>${result.ties.map((t) => `<th scope="col">${t.tie}</th>`).join("")}</tr></thead>
       <tbody><tr><th scope="row">Router&rsquo;s score</th>${result.ties.map((t) => `<td>${percent(t.router, 1)}</td>`).join("")}</tr>
       <tr><th scope="row">Baseline&rsquo;s score</th>${result.ties.map((t) => `<td>${percent(t.baseline, 1)}</td>`).join("")}</tr>
       <tr><th scope="row">Gain, in points</th>${result.ties.map((t) => `<td>${points(t.router - t.baseline)}</td>`).join("")}</tr></tbody></table></div>
     <p class="note">When people call a tie, both policies get the same score whatever a tie is worth, so only the scores move.</p>`;
-  gainPlot($("thresholds"), result.thresholds.map((t) => ({ ...t, label: tauText(t.tau), current: t.tau === tau })));
+  gainPlot($("thresholds"), result.thresholds.map((t) => ({ ...t, gold: true, label: tauText(t.tau), current: t.tau === tau })));
 }
 
 // ---------- Scrolling ----------
@@ -305,7 +317,7 @@ function moveGraph() {
 
 // The result lights up word by word as it crosses the screen
 function lightWords() {
-  const words = $("finding").children, at = 1 - ($("finding").getBoundingClientRect().top / innerHeight - 0.3) / 0.5;
+  const words = $("finding").children, at = 1 - ($("finding").getBoundingClientRect().top / innerHeight - 0.5) / 0.4;
   for (const [k, word] of [...words].entries()) word.classList.toggle("off", !still.matches && k / words.length > at);
 }
 
@@ -316,7 +328,7 @@ addEventListener("resize", moveGraph);
 for (const box of document.querySelectorAll(".plot, #heat, #ranking-table, #switched, #calibration")) {
   if (still.matches) break;
   box.classList.add("waiting");
-  inView(box, () => box.classList.remove("waiting"), { amount: 0.25 });
+  inView(box, () => box.classList.remove("waiting"), { amount: 0.1 });
 }
 for (const link of document.querySelectorAll("nav a")) {
   inView(link.hash, () => { link.setAttribute("aria-current", "true"); return () => link.removeAttribute("aria-current"); }, { margin: "-45% 0px -45% 0px" });
@@ -366,7 +378,11 @@ async function start() {
   }, showCompare, $("compare-error"));
 
   pool = modelPool($("rank-pool"), "Models to rank", models, rank);
-  const update = () => { rank(); compare(); };
+  const update = () => {
+    document.querySelectorAll(".typed").forEach((q) => { q.textContent = prompt.value.trim(); });
+    rank();
+    compare();
+  };
   prompt.addEventListener("input", debounce(update, 250));
   document.querySelectorAll("[data-prompt]").forEach((b) => b.addEventListener("click", () => {
     prompt.value = b.dataset.prompt;
@@ -377,25 +393,28 @@ async function start() {
   $("model-b").addEventListener("change", compare);
   update();
 
-  latest(() => call("analytics"), showAnalytics, $("problem"))();
+  latest(() => call("analytics"), showAnalytics, $("analytics-error"))();
   const split = splitSwitch($("split"), splits, splits[0], () => results());
-  const results = latest(() => call("results", { split: split() }), (r) => showResults(split(), r), $("problem"));
-  results();
+  const results = latest(() => call("results", { split: split() }), (r) => {
+    if (split() === splits[0]) showVerdict(split(), r);
+    showResults(split(), r);
+  }, $("results-error"));
+  const ready = results();
   for (const other of splits.slice(1)) call("results", { split: other }).catch(() => {});    // so that switching is instant
 
   const tau = $("tau"), tie = $("tie");
   tau.max = setup.taus.length - 1;
   tau.value = setup.taus.indexOf(setup.tau);
   const chosenTau = () => setup.taus[tau.value];
-  const whatifSplit = splitSwitch($("whatif-split"), [...splits].reverse(), splits.at(-1), () => whatif());
+  const whatifSplit = splitSwitch($("whatif-split"), splits, splits.at(-1), () => whatif());
   const whatifPool = modelPool($("whatif-pool"), "Models to include", models, () => whatif());
   const whatif = latest(() => call("sensitivity", { split: whatifSplit(), tie: +tie.value, tau: chosenTau(), models: whatifPool() }),
     (r) => showWhatif(whatifSplit(), chosenTau(), r), $("whatif-error"));
   const soon = debounce(whatif, 120);
-  const moved = () => { $("tie-value").textContent = tie.value; $("tau-value").textContent = tauText(chosenTau()); };
+  const moved = () => { $("tie-value").textContent = tie.value; $("tau-value").textContent = tauText(chosenTau()); tau.setAttribute("aria-valuetext", tauText(chosenTau())); };
   for (const slider of [tau, tie]) slider.addEventListener("input", () => { moved(); soon(); });
   moved();
-  whatif();
+  ready.then(whatif);
 
   document.addEventListener("pointermove", (e) => {
     const mark = e.target.closest?.("[data-tip]");
