@@ -17,7 +17,7 @@
 <header class="top" id="top">
   <a class="brand" href="#start" aria-label="OptiRoute"><img src="brand/optiroute.svg" alt="" width="24" height="24"><span>OptiRoute</span></a>
   <nav aria-label="Sections">
-    <a href="#demo">Demo</a><a href="#analytics">Analytics</a><a href="#evaluations">Evaluations</a><a href="#whatif">What if</a>
+    <a href="#demo">Demo</a><a href="#method">Method</a><a href="#evaluations">Results</a><a href="#fit" class="wide-only">Fit</a><a href="#research">Research</a><a href="#whatif" class="wide-only">What if</a>
   </nav>
 </header>
 
@@ -112,6 +112,49 @@
     <p class="note">A win counts as 1 and a tie as 0.5. Scores depend on which opponents a chatbot drew, so read across a row rather than down a column. Scores with few votes are pulled toward the chatbot&rsquo;s overall score.</p>
   </section>
 
+
+  <section id="method" class="method">
+    <h2>How we tested it</h2>
+    <p class="lead">We used one set of votes and one fixed procedure. We did not look at the test votes until the end.</p>
+    <p id="method-error" class="error" role="alert" hidden></p>
+
+    <h3>The procedure, step by step</h3>
+    <ol class="steps">
+      <li><strong>Get the votes.</strong> We used the public Chatbot Arena release &ldquo;arena-human-preference-55k&rdquo;. It has 57,477 votes. In each vote, one person read the answers of two chatbots to one prompt. Then the person chose A, B or tie.</li>
+      <li><strong>Keep the usable votes.</strong> We kept only prompts with one turn. We also removed chatbots with too few training votes. <span id="kept"></span></li>
+      <li><strong>Split the votes by prompt.</strong> We put 70% of the prompts in training, 15% in validation and 15% in test. Copies of the same prompt always go to the same part. Thus no test prompt is also a training prompt.</li>
+      <li><strong>Measure each prompt.</strong> We calculate 18 values for each prompt. Examples are the length, the number of lines, and signs of code, mathematics or a writing task.</li>
+      <li><strong>Train the models.</strong> We trained each model on the training votes only. We used 5 parts of the training votes in turn to select the settings.</li>
+      <li><strong>Select one model.</strong> We compared the models on the validation votes. We selected the model type, the prompt values, the settings and a small correction to the predicted chances (temperature 1.16).</li>
+      <li><strong>Test one time.</strong> We scored the selected model one time on the test votes. These votes had no effect on the training or the selection.</li>
+    </ol>
+
+    <h3>Votes in each part of the data</h3>
+    <div id="sizes" class="plot"></div>
+
+    <div class="columns even">
+      <div>
+        <h3>What the model predicts for one comparison</h3>
+        <p class="note">For each comparison, the model gives three chances: A wins, B wins, and tie. The three chances add up to 100%.</p>
+        <div id="example"></div>
+      </div>
+      <dl class="terms wide">
+        <dt>Baseline: model strength only</dt>
+        <dd>Each chatbot has one strength value. The model calculates the three chances from the difference between the two strengths. It does not read the prompt. (This is the Davidson model, a Bradley-Terry model that permits ties.)</dd>
+        <dt>Prompt-aware model</dt>
+        <dd>A logistic regression with three outcomes. It uses the two chatbots, the 18 prompt values, and a separate prompt effect for each chatbot. It learns from each vote in both orders (A&nbsp;against&nbsp;B and B&nbsp;against&nbsp;A).</dd>
+        <dt>Routing choice</dt>
+        <dd>The router selects the chatbot with the larger chance to win. It does not use the chance of a tie.</dd>
+        <dt>Score of a choice</dt>
+        <dd>1 if people preferred the selected chatbot, 0.5 for a tie, and 0 for a loss.</dd>
+        <dt>Gain</dt>
+        <dd>The score of the prompt-aware choice minus the score of the baseline choice, in points per 100 comparisons.</dd>
+        <dt>95% range</dt>
+        <dd>We resampled whole prompts 5,000 times (a cluster bootstrap). 95% of the results are in this range.</dd>
+      </dl>
+    </div>
+  </section>
+
   <section id="evaluations" class="results">
     <div class="head">
       <h2>Does reading the prompt help?</h2>
@@ -148,6 +191,142 @@
     <h3>Do the predicted chances match what happened?</h3>
     <div id="calibration" class="calibration"></div>
     <p class="note">Larger dots cover more comparisons. On the line, the prediction matched what happened. Above it, the outcome was more common than predicted.</p>
+  </section>
+
+
+  <section id="fit" class="fit">
+    <h2>How well do the predicted chances fit the votes?</h2>
+    <p class="lead" id="fit-lead"></p>
+    <p id="fit-error" class="error" role="alert" hidden></p>
+
+    <h3>Fit metrics on the <span class="split-name">test</span> votes</h3>
+    <div class="scroll"><table id="fit-table" class="metrics"></table></div>
+    <p class="note">The arrow shows the better direction. Bold shows the best value in each row. Log loss and Brier score use all three chances. The other metrics use only the outcome with the largest chance.</p>
+
+    <div class="columns even">
+      <div>
+        <h3>Improvement in log loss over equal chances</h3>
+        <div id="loss-plot" class="plot"></div>
+        <p class="note" id="loss-note"></p>
+      </div>
+      <dl class="terms wide">
+        <dt>Log loss</dt>
+        <dd>The average of &minus;log(chance given to the outcome that occurred). Lower is better. 0 is perfect. Equal chances (1/3 each) give 1.0986. There is no upper limit, because a chance near 0 for the real outcome gives a very large value.</dd>
+        <dt>Brier score</dt>
+        <dd>The average squared difference between the three chances and the real outcome (1 or 0). Lower is better. The range is 0 to 2.</dd>
+        <dt>Calibration error</dt>
+        <dd>The average difference between a predicted chance and how often the outcome occurred. Lower is better.</dd>
+        <dt>Precision, recall, F1</dt>
+        <dd>Precision: of the times the model named an outcome, the part that was correct. Recall: of the times the outcome occurred, the part that the model named. F1 combines the two. Macro F1 is the average over the three outcomes.</dd>
+      </dl>
+    </div>
+
+    <h3>Precision, recall and F1 for each outcome</h3>
+    <div id="class-plot" class="class-plot"></div>
+    <p class="note">The baseline never names a tie as the most likely outcome, so its tie values are 0. Most of the increase in macro F1 comes from ties.</p>
+
+    <div class="columns even">
+      <div>
+        <h3>Share of decided votes won by the selected chatbot</h3>
+        <div id="decided-plot" class="plot"></div>
+        <p class="note">A decided vote has a winner (not a tie). A random choice wins 50% of decided votes.</p>
+      </div>
+      <div>
+        <h3>The strongest and weakest chatbots</h3>
+        <div id="strength-plot" class="plot"></div>
+        <p class="note">Share of decided training votes that each chatbot won. Rank comes from the fitted strength, which also includes the strength of the opponents.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="power" class="power">
+    <h2>Is the test large enough to find a gain?</h2>
+    <p class="lead" id="power-lead"></p>
+    <p id="power-error" class="error" role="alert" hidden></p>
+
+    <div class="columns even">
+      <div>
+        <h3>When the router selected a different chatbot</h3>
+        <div id="switch-plot"></div>
+      </div>
+      <div>
+        <h3>Chance to detect a gain with this test</h3>
+        <div id="power-plot" class="chart"></div>
+        <p class="note">Power is the chance that a test of this size shows a gain, if the gain is real. Most studies use 80%.</p>
+      </div>
+    </div>
+
+    <div class="columns even">
+      <div>
+        <h3>Votes necessary to detect a gain</h3>
+        <div class="scroll"><table id="sizes-table" class="metrics"></table></div>
+        <p class="note">At 80% power and a 5% false-alarm rate. The calculation supposes that new votes are similar to the test votes.</p>
+      </div>
+      <div>
+        <h3>Is the gain smaller than a margin? (equivalence test)</h3>
+        <div id="equivalence-plot" class="chart"></div>
+        <p class="note">The equivalence test (TOST) asks if the 90% range is fully inside the margin. Select the margin before the test. Do not select it after you see the result.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="research" class="research">
+    <h2>How our results agree with other research</h2>
+    <p class="lead">Most router studies also find small gains over the best single chatbot. Few of them report a range or a test.</p>
+
+    <h3>Router studies</h3>
+    <div class="scroll"><table class="metrics papers">
+      <thead><tr><th scope="col">Study</th><th scope="col">Data</th><th scope="col">Chatbots to choose from</th><th scope="col">What the router reads</th><th scope="col">Result against the best single chatbot</th><th scope="col">Range or test reported?</th></tr></thead>
+      <tbody>
+        <tr class="ours"><th scope="row">OptiRoute (this project)</th><td>49,847 Arena votes (55k release)</td><td>2 per comparison, 63 in total</td><td>Prompt only</td><td>+0.03 points per 100 (95% range &minus;0.52 to +0.59). No gain detected.</td><td>Yes: cluster bootstrap, power, equivalence</td></tr>
+        <tr><th scope="row"><a href="https://arxiv.org/abs/2502.14855">P2L</a> (Frick et al., 2025)</th><td>Up to 1.5 million Arena votes</td><td>34</td><td>Prompt only, with a fine-tuned language model</td><td>1389 against 1364 Arena points in a live test of 8,616 votes. This is approximately a 53.6% head-to-head win rate. The authors say that part of the result can be chance.</td><td>Yes: 95% ranges in a figure</td></tr>
+        <tr><th scope="row"><a href="https://arxiv.org/abs/2406.18665">RouteLLM</a> (Ong et al., 2024)</th><td>80,000 Arena votes, plus GPT-4 labels</td><td>2 (one strong, one weak)</td><td>Prompt only</td><td>The aim is lower cost. With Arena votes only, results were better than random on MT-Bench, but 4 to 12% worse than random on GSM8K.</td><td>Only for the random router</td></tr>
+        <tr><th scope="row"><a href="https://arxiv.org/abs/2403.12031">RouterBench</a> (Hu et al., 2024)</th><td>Benchmark tasks with correct answers</td><td>11</td><td>Prompt only</td><td>Equal to the best single chatbot. &ldquo;None significantly outperform&rdquo; the baseline router.</td><td>No</td></tr>
+        <tr><th scope="row"><a href="https://arxiv.org/abs/2309.15789">Shnitzer et al., 2023</a></th><td>29 HELM benchmark tasks</td><td>More than 2</td><td>Prompt only</td><td>Accuracy 0.694 against 0.688 (+0.006).</td><td>No</td></tr>
+        <tr><th scope="row"><a href="https://arxiv.org/abs/2601.07206">LLMRouterBench</a> (Li et al., 2026)</th><td>About 400,000 benchmark items</td><td>33</td><td>Prompt only</td><td>The best routers gain up to 4% accuracy. Several routers do not do better than the best single chatbot.</td><td>Average of 5 runs</td></tr>
+        <tr><th scope="row"><a href="https://www.kaggle.com/competitions/lmsys-chatbot-arena">Kaggle competition</a> (2024)</th><td>The same 55k release, plus a hidden test set of 25,000</td><td>Not a router</td><td>Prompt <em>and both answers</em></td><td>Teams fine-tuned Gemma-2-9B models to predict the vote. They do not select a chatbot before the answers exist.</td><td>Leaderboard only</td></tr>
+      </tbody>
+    </table></div>
+    <p class="note">Sources: the papers linked in the table. We did not find the final Kaggle log loss values in the sources that we read.</p>
+
+    <div class="columns even">
+      <div>
+        <h3>Why the Kaggle teams predict better</h3>
+        <ul class="plain">
+          <li>People vote on the answers, not on the prompt. The Kaggle models read both answers. A router must select a chatbot before an answer exists.</li>
+          <li>The answers show a refusal, an empty answer, an error, or the length. These items change many votes.</li>
+          <li>A chatbot gives a different answer each time. For a router, this is chance. For a Kaggle model, it is visible.</li>
+          <li>A very simple rule shows this: &ldquo;select the longer answer&rdquo; wins 62.1% of the decided test votes. It uses no information about the chatbots.</li>
+        </ul>
+      </div>
+      <div>
+        <h3>How to show a real difference</h3>
+        <ul class="plain">
+          <li>Use a paired test on the same prompts. Only the comparisons where the two choices differ give information (<a href="https://doi.org/10.1162/089976698300017197">Dietterich, 1998</a>).</li>
+          <li>Calculate the smallest detectable gain before the test. Many NLP comparisons have too few items (<a href="https://aclanthology.org/2020.emnlp-main.745/">Card et al., 2020</a>).</li>
+          <li>Use ranges that keep each prompt together (clustered), and calculate the power (<a href="https://arxiv.org/abs/2411.00640">Miller, 2024</a>).</li>
+          <li>&ldquo;Not significant&rdquo; does not mean &ldquo;no effect&rdquo;. To say &ldquo;no important difference&rdquo;, use an equivalence test with a margin that you select first (<a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC5502906/">Lakens, 2017</a>).</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="meaning" class="meaning">
+    <h2>What the results mean</h2>
+    <div class="columns even">
+      <div>
+        <h3>What the data shows</h3>
+        <ul class="plain" id="can-say"></ul>
+      </div>
+      <div>
+        <h3>What the data does not show</h3>
+        <ul class="plain">
+          <li>It does not show that the prompt has no effect. The test cannot find a gain smaller than approximately 0.8 points per 100.</li>
+          <li>It does not show that a larger model cannot route better. A model that reads the full prompt and learns from more votes (P2L) found a small gain.</li>
+          <li>It does not show results for more than two chatbots. The ranking in the demo is an extrapolation.</li>
+        </ul>
+      </div>
+    </div>
   </section>
 
   <section id="whatif" class="whatif">

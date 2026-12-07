@@ -208,6 +208,54 @@ dl .a { --c: var(--a); } dl .tie { --c: var(--tie); } dl .b { --c: var(--b); }
 circle { fill: var(--gold); stroke: #000; stroke-width: 1.5; transform-box: fill-box; transform-origin: center; transition: transform .6s var(--ease); }
 .waiting circle { transform: scale(0); }
 
+/* ---------- Axis titles, bars and SVG charts ---------- */
+.axis-title { margin: 6px 0 0; max-width: none; text-align: center; font-size: .9rem; color: var(--text); }
+.row.bars u { position: absolute; left: 0; top: calc(50% - 9px); height: 18px; border-radius: 0 4px 4px 0; background: var(--mark); transform-origin: left; transition: transform 1s var(--ease); }
+.row.bars b { height: 2px; top: calc(50% - 1px); background: #fff; mix-blend-mode: difference; }
+.row.steel { --mark: var(--steel); } .row.faint { --mark: #45474e; } .row.gold { --mark: var(--gold); }
+.waiting .row.bars u { transform: scaleX(0); }
+.chart svg, .class-plot svg { display: block; width: 100%; height: auto; overflow: visible; }
+:is(.chart, .class-plot) text { font-size: 12px; fill: var(--soft); }
+:is(.chart, .class-plot) text.title { font-size: 13px; fill: var(--text); }
+:is(.chart, .class-plot) text.label { fill: var(--ink); } :is(.chart, .class-plot) text.small { font-size: 11px; }
+.chart .curve { fill: none; stroke: var(--ink); stroke-width: 2.5; }
+.chart .target { stroke: #73757d; stroke-dasharray: 5 5; } .chart .mark { stroke: var(--ink); stroke-dasharray: 3 4; }
+.chart .zero-line { stroke: #73757d; }
+.chart .point { fill: var(--ink); } .chart .point.gold { fill: var(--gold); }
+.chart .band { fill: #ffffff10; stroke: #ffffff30; } .chart .band.ok { fill: #ffb71b1f; stroke: #ffb71b80; }
+.chart .range { stroke: var(--ink); stroke-width: 3; stroke-linecap: round; }
+.class-plot { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; margin-top: 22px; }
+.class-plot figcaption { margin-bottom: 6px; font-weight: 580; } .class-plot figcaption small { font-weight: 400; color: var(--soft); }
+.class-plot rect.steel { fill: var(--steel); } .class-plot rect.gold { fill: var(--gold); }
+.class-plot .legend { grid-column: 1 / -1; }
+.legend { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-top: 10px; max-width: none; font-size: .9rem; color: var(--text); }
+.legend span { display: inline-block; width: 14px; height: 14px; border-radius: 3px; } .legend span:not(:first-child) { margin-left: 14px; }
+.key.steel { background: var(--steel); } .key.gold { background: var(--gold); }
+.key-band { background: #ffb71b1f; outline: 1px solid #ffb71b80; } .key-range { height: 3px !important; background: var(--ink); }
+.chart .legend { justify-content: center; }
+.counts { --win: var(--gold); --tie: #4a4c53; --loss: var(--steel); }
+.counts .bar .win { background: var(--win); } .counts .bar .tie { background: var(--tie); } .counts .bar .loss { background: var(--loss); }
+dl .win { --c: var(--win); } dl .loss { --c: var(--loss); }
+#switch-plot { margin-top: 22px; } #switch-plot > p { margin-top: 18px; color: var(--text); } #switch-plot .note { color: var(--soft); }
+
+/* ---------- Method, fit, power, research, meaning ---------- */
+:is(.method, .fit, .power, .research, .meaning) > h3 { margin: 72px 0 16px; }
+.steps { display: grid; gap: 16px; max-width: 74ch; margin: 0; padding-left: 1.6em; color: var(--text); }
+.steps strong { color: var(--ink); font-weight: 580; } .steps li::marker { color: var(--gold); font-weight: 620; }
+.terms.wide { align-self: start; } .terms.wide dd { max-width: 52ch; }
+#example { display: grid; gap: 26px; margin-top: 22px; --a: var(--ink); --tie: #4a4c53; --b: var(--blue); }
+#example .share dd { font-size: 1.3rem; }
+.metrics { margin-top: 8px; font-size: .96rem; }
+.metrics th, .metrics td { padding: 11px 18px 11px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+.metrics thead th { font-size: .88rem; color: var(--soft); vertical-align: bottom; }
+.metrics thead th.gold { color: var(--gold); } .metrics thead th.steel { color: var(--ink); }
+.metrics tbody th { font-weight: 540; } .metrics .dir { color: var(--soft); white-space: nowrap; }
+.metrics td.best { font-weight: 680; color: var(--ink); } .metrics td { color: var(--text); }
+.papers { min-width: 920px; } .papers td, .papers th { line-height: 1.45; } .papers .ours th, .papers .ours td { color: var(--gold); }
+.plain { display: grid; gap: 12px; margin: 16px 0 0; padding-left: 1.2em; color: var(--text); max-width: 60ch; }
+.plain li::marker { color: var(--faint); }
+.meaning .columns { margin-top: 40px; } .meaning h3 { margin-bottom: 4px; }
+
 /* ---------- What if ---------- */
 .whatif { display: grid; grid-template-columns: minmax(300px, 4fr) 7fr; gap: 48px clamp(40px, 6vw, 110px); }
 .controls { position: sticky; top: 100px; align-self: start; display: grid; justify-items: start; gap: 24px; }
@@ -251,13 +299,15 @@ main > .close { display: grid; justify-items: center; padding-bottom: clamp(80px
   .columns, .columns.even, .compare, .whatif { grid-template-columns: minmax(0, 1fr); }
   .side.estimate { border-radius: 24px 24px 0 0; } .side.real { border-radius: 0 0 24px 24px; }
   .calibration { gap: 14px; } .controls { position: static; }
+  .class-plot { grid-template-columns: minmax(0, 1fr); max-width: 420px; }
 }
 @media (max-width: 620px) {
   .top { height: 48px; padding: 0 6px 0 14px; gap: 8px; }
-  nav { font-size: .86rem; } nav a { padding: 6px 9px; }
+  nav { font-size: .86rem; } nav a { padding: 6px 9px; } nav .wide-only { display: none; }
   .row { grid-template-columns: 1fr auto; gap: 2px 12px; padding: 9px 0; }
   .row .track { grid-column: 1 / -1; grid-row: 2; height: 26px; }
   .row .name small { display: inline; } .row .value { text-align: right; }
+  .axis .track span:last-child { transform: translateX(-100%); } .axis .track span:first-child { transform: none; }
   .axis span:empty:not(.track) { display: none; }
   .calibration { grid-template-columns: 1fr; max-width: 320px; }
   .brand span { display: none; } .side { padding: 24px 20px 32px; }

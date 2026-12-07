@@ -103,3 +103,17 @@ def test_missing_results_show_the_command(folder):  # noqa: F811
                                              (-0.001, 0.01, "No difference detected")])
 def test_finding_follows_the_interval(lo, hi, finding):
     assert finding in start()[0].finding((lo + hi) / 2, lo, hi)
+
+
+def test_evaluation_numbers_agree_with_each_other(client):
+    e = client.get("/api/evaluation").json()
+    assert e["split"] == "test" and sum(s["n"] for s in e["sizes"]) > 0
+    fit = {f["name"]: f for f in e["fit"]}
+    assert fit["guess"]["log_loss"] == pytest.approx(1.0986, abs=1e-4)
+    assert fit["guess"]["decided_accuracy"] is None and 0 <= fit["ml"]["macro_f1"] <= 1
+    s = e["switched"]
+    assert s["wins"] + s["ties"] + s["losses"] == s["n"]
+    g = e["gain"]
+    assert g["lo90"] <= g["mean"] <= g["hi90"] and e["mde"] == pytest.approx(2.8016 * g["se"], rel=1e-3)
+    assert [c["power"] for c in e["power_curve"]] == sorted(c["power"] for c in e["power_curve"])
+    assert [m["p"] for m in e["equivalence"]] == sorted((m["p"] for m in e["equivalence"]), reverse=True)

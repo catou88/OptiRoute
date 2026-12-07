@@ -95,7 +95,7 @@ function splitSwitch(box, splits, selected, onChange) {
 // ---------- Charts ----------
 
 // A dot with its 95% range per row, on one shared scale in points per 100 comparisons
-function gainPlot(box, rows) {
+function gainPlot(box, rows, axisTitle = "Gain over the baseline, in points per 100 comparisons") {
   const ends = rows.flatMap((r) => [100 * r.gain_lo, 100 * r.gain_hi, 0]);
   const step = [0.25, 0.5, 1, 2, 5, 10, 20].find((s) => (Math.max(...ends) - Math.min(...ends)) / s <= 6) ?? 50;
   const lo = Math.floor(Math.min(...ends) / step) * step, hi = Math.ceil(Math.max(...ends) / step) * step;
@@ -108,7 +108,100 @@ function gainPlot(box, rows) {
         <b style="left:${at(100 * r.gain_lo)};right:calc(100% - ${at(100 * r.gain_hi)})"></b><em style="left:${at(100 * r.gain)}"></em></span>
       <span class="value">${points(r.gain)} <small>${points(r.gain_lo)} to ${points(r.gain_hi)}</small></span>
     </div>`).join("") + `<div class="row axis" aria-hidden="true"><span></span><span class="track">${
-    ticks.map((t) => `<span style="left:${at(t)}">${tickText(t)}</span>`).join("")}</span><span></span></div>`;
+    ticks.map((t) => `<span style="left:${at(t)}">${tickText(t)}</span>`).join("")}</span><span></span></div>
+    <p class="axis-title">${axisTitle}</p>`;
+}
+
+// Horizontal bars from zero. Rows: { label, detail, value, lo, hi, kind }. Ticks every `step` up to `max`.
+function barPlot(box, rows, { max, step, format, tick = format, axisTitle, reference }) {
+  const at = (x) => `${(100 * Math.min(x, max)) / max}%`;
+  const ticks = Array.from({ length: Math.floor(max / step + 1e-9) + 1 }, (_, i) => i * step);
+  box.innerHTML = rows.map((r) => `<div class="row bars ${r.kind ?? ""}">
+      <span class="name">${r.label}${r.detail ? ` <small>${r.detail}</small>` : ""}</span>
+      <span class="track" aria-hidden="true">${ticks.map((t) => `<i style="left:${at(t)}"></i>`).join("")}
+        ${reference != null ? `<i class="zero" style="left:${at(reference)}"></i>` : ""}
+        <u style="width:${at(r.value)}"></u>${r.lo != null ? `<b style="left:${at(r.lo)};right:calc(100% - ${at(r.hi)})"></b>` : ""}</span>
+      <span class="value">${format(r.value)}${r.lo != null ? ` <small>${format(r.lo)} to ${format(r.hi)}</small>` : ""}</span>
+    </div>`).join("") + `<div class="row axis" aria-hidden="true"><span></span><span class="track">${
+    ticks.map((t) => `<span style="left:${at(t)}">${tick(t)}</span>`).join("")}</span><span></span></div>
+    <p class="axis-title">${axisTitle}</p>`;
+}
+
+// An SVG frame with titled axes. x and y are { lo, hi, ticks, format, title }. Returns the inner drawing helpers.
+function frame(x, y, width = 520, height = 300) {
+  const left = 64, right = 16, top = 14, bottom = 58;
+  const px = (v) => left + ((v - x.lo) / (x.hi - x.lo)) * (width - left - right);
+  const py = (v) => height - bottom - ((v - y.lo) / (y.hi - y.lo)) * (height - top - bottom);
+  const axes = `${x.ticks.map((t) => `<path class="grid" d="M${px(t)} ${top}V${height - bottom}"/>
+      <text x="${px(t)}" y="${height - bottom + 18}" text-anchor="middle">${x.format(t)}</text>`).join("")}
+    ${y.ticks.map((t) => `<path class="grid" d="M${left} ${py(t)}H${width - right}"/>
+      <text x="${left - 8}" y="${py(t) + 4}" text-anchor="end">${y.format(t)}</text>`).join("")}
+    <text class="title" x="${(left + width - right) / 2}" y="${height - 12}" text-anchor="middle">${x.title}</text>
+    ${y.title ? `<text class="title" transform="translate(16 ${(top + height - bottom) / 2}) rotate(-90)" text-anchor="middle">${y.title}</text>` : ""}`;
+  return { px, py, axes, width, height, left, right, top, bottom };
+}
+
+const narrow = () => innerWidth < 620;
+
+function powerPlot(box, curve, { mde, observed }) {
+  const f = frame({ lo: 0, hi: 2, ticks: [0, 0.5, 1, 1.5, 2], format: (t) => `+${t}`, title: "True gain, in points per 100 comparisons" },
+    { lo: 0, hi: 1, ticks: [0, 0.2, 0.4, 0.6, 0.8, 1], format: (t) => percent(t), title: "Power (chance to detect the gain)" },
+    narrow() ? 360 : 520, narrow() ? 320 : 300);
+  const line = curve.map((c, i) => `${i ? "L" : "M"}${f.px(100 * c.delta).toFixed(1)} ${f.py(c.power).toFixed(1)}`).join("");
+  box.innerHTML = `<svg viewBox="0 0 ${f.width} ${f.height}" role="img" aria-label="Power against the true gain. Power reaches 80% at a gain of ${(100 * mde).toFixed(2)} points.">
+    ${f.axes}
+    <path class="target" d="M${f.left} ${f.py(0.8)}H${f.width - f.right}"/>
+    <text class="label" x="${f.width - f.right - 4}" y="${f.py(0.8) - 6}" text-anchor="end">80% power</text>
+    <path class="curve" d="${line}"/>
+    <path class="mark" d="M${f.px(100 * mde)} ${f.py(0)}V${f.py(0.8)}"/>
+    <circle class="point" cx="${f.px(100 * mde)}" cy="${f.py(0.8)}" r="5"/>
+    <text class="label" x="${f.px(100 * mde) + 8}" y="${f.py(0.8) + 18}">Smallest detectable${narrow() ? "" : " gain"}: +${(100 * mde).toFixed(2)}</text>
+    <circle class="point gold" cx="${f.px(Math.max(0, 100 * observed))}" cy="${f.py(0.05)}" r="5"/>
+    <path class="mark" d="M${f.px(Math.max(0, 100 * observed))} ${f.py(0.05) - 6}V${f.py(0.3)}"/>
+    <text class="label" x="${f.px(Math.max(0, 100 * observed)) + 8}" y="${f.py(0.3) + 4}">Measured gain: ${points(observed)}</text>
+  </svg>`;
+}
+
+// One row per margin: the margin as a band, the 90% range as a bar, and the verdict
+function equivalencePlot(box, gain, margins) {
+  const width = narrow() ? 360 : 520, left = narrow() ? 92 : 120, right = narrow() ? 82 : 120, rowH = 44, top = 10, n = margins.length, bottom = 58;
+  const height = top + n * rowH + bottom, span = 1.25;
+  const px = (v) => left + ((100 * v + span) / (2 * span)) * (width - left - right);
+  const ticks = [-1, -0.5, 0, 0.5, 1];
+  box.innerHTML = `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Equivalence test for each margin">
+    ${ticks.map((t) => `<path class="${t ? "grid" : "zero-line"}" d="M${px(t / 100)} ${top}V${top + n * rowH}"/>
+      <text x="${px(t / 100)}" y="${top + n * rowH + 18}" text-anchor="middle">${t === 0 ? "0" : (t < 0 ? "−" : "+") + Math.abs(t)}</text>`).join("")}
+    ${margins.map((m, i) => {
+      const y = top + i * rowH + rowH / 2, inside = m.p < 0.05;
+      return `<rect class="band${inside ? " ok" : ""}" x="${px(-m.margin)}" y="${y - 14}" width="${px(m.margin) - px(-m.margin)}" height="28" rx="4"/>
+        <text x="${left - 10}" y="${y + 4}" text-anchor="end">Margin ±${(100 * m.margin).toFixed(2)}</text>
+        <path class="range" d="M${px(gain.lo90)} ${y}H${px(gain.hi90)}"/><circle class="point" cx="${px(gain.mean)}" cy="${y}" r="4.5"/>
+        <text x="${width - right + 12}" y="${y - 2}">${inside ? "Equivalent" : "Not shown"}</text>
+        <text class="small" x="${width - right + 12}" y="${y + 13}">${m.p < 0.001 ? "p < 0.001" : `p = ${m.p.toFixed(3)}`}</text>`;
+    }).join("")}
+    <text class="title" x="${(left + width - right) / 2}" y="${height - 12}" text-anchor="middle">Gain, in points per 100 comparisons</text>
+  </svg>
+  <p class="legend"><span class="key-band"></span>Margin <span class="key-range"></span>90% range of the measured gain</p>`;
+}
+
+// Three panels, one per outcome, each with precision, recall and F1 for the baseline and the prompt-aware model
+function classPlot(box, fit) {
+  const models = [fit.find((f) => f.name === "global"), fit.find((f) => f.name === "ml")];
+  const metrics = ["precision", "recall", "f1"], names = { precision: "Precision", recall: "Recall", f1: "F1" };
+  const outcomes = { A: "A wins", B: "B wins", tie: "Tie" };
+  box.innerHTML = Object.entries(outcomes).map(([key, title]) => {
+    const f = frame({ lo: 0, hi: 3, ticks: [], format: String, title: "" }, { lo: 0, hi: 0.8, ticks: [0, 0.2, 0.4, 0.6, 0.8], format: (t) => t.toFixed(1), title: "Value (0 to 1)" }, 300, 250);
+    const groupW = (f.width - f.left - f.right) / 3;
+    const bars = metrics.map((metric, g) => models.map((m, k) => {
+      const v = m.per_class[key][metric], x = f.left + g * groupW + groupW * (0.18 + 0.33 * k), w = groupW * 0.3;
+      return `<rect class="${m.name === "ml" ? "gold" : "steel"}" x="${x}" y="${f.py(v)}" width="${w}" height="${f.py(0) - f.py(v)}"
+        data-tip="${m.label}<br>${title}, ${names[metric]}: ${v.toFixed(3)}"/>
+        <text class="small" x="${x + w / 2}" y="${f.py(v) - 5}" text-anchor="middle">${v.toFixed(2)}</text>`;
+    }).join("") + `<text x="${f.left + (g + 0.5) * groupW}" y="${f.height - f.bottom + 18}" text-anchor="middle">${names[metric]}</text>`).join("");
+    return `<figure><figcaption>${title} <small>${number(models[0].per_class[key].n)} votes</small></figcaption>
+      <svg viewBox="0 0 ${f.width} ${f.height}" role="img" aria-label="Precision, recall and F1 for ${title}">${f.axes}${bars}
+      <text class="title" x="${(f.left + f.width - f.right) / 2}" y="${f.height - 12}" text-anchor="middle">Metric</text></svg></figure>`;
+  }).join("") + `<p class="legend"><span class="key steel"></span>Baseline: model strength only <span class="key gold"></span>Prompt-aware model</p>`;
 }
 
 // One whole bar split into first model, tie and second model
@@ -125,7 +218,7 @@ function calibrationPlot(rows, title) {
   return `<figure><figcaption>${title}</figcaption><svg viewBox="-40 0 252 226" role="img" aria-label="${title}: predicted chance against how often it happened">
     ${[0, 0.5, 1].map((t) => `<path class="grid" d="M8 ${flip(t)}H192M${place(t)} 8V192"/>
       <text x="2" y="${flip(t) + 4}" text-anchor="end">${percent(t)}</text><text x="${place(t)}" y="208" text-anchor="middle">${percent(t)}</text>`).join("")}
-    <text x="100" y="221" text-anchor="middle">Predicted</text><text transform="translate(-29 100) rotate(-90)" text-anchor="middle">Happened</text>
+    <text x="100" y="221" text-anchor="middle">Predicted chance</text><text transform="translate(-31 100) rotate(-90)" text-anchor="middle">Share that occurred</text>
     <path class="perfect" d="M8 192L192 8"/>
     ${rows.map((r) => `<circle cx="${place(r.predicted)}" cy="${flip(r.observed)}" r="${3.5 + 4.5 * Math.sqrt(r.n / most)}"
       data-tip="Predicted ${percent(r.predicted, 1)}, happened ${percent(r.observed, 1)}<br>${number(r.n)} comparisons"/>`).join("")}
@@ -272,6 +365,89 @@ function showVerdict(split, result) {
     per 100 comparisons (95% range ${points(ml.gain_lo)} to ${points(ml.gain_hi)}).`;
 }
 
+// ---------- Method, fit, power ----------
+
+const FIT_ROWS = [
+  ["log_loss", "Log loss", "lower", (x) => x.toFixed(4)],
+  ["brier", "Brier score", "lower", (x) => x.toFixed(4)],
+  ["ece", "Calibration error", "lower", (x) => x.toFixed(3)],
+  ["accuracy", "Accuracy (A, B or tie)", "higher", (x) => percent(x, 1)],
+  ["balanced_accuracy", "Balanced accuracy", "higher", (x) => percent(x, 1)],
+  ["macro_f1", "Macro F1", "higher", (x) => x.toFixed(3)],
+  ["decided_accuracy", "Correct winner, decided votes", "higher", (x) => percent(x, 1)],
+];
+const KIND = { guess: "faint", frequency: "faint", global: "steel", ml: "gold" };
+
+function showEvaluation(e) {
+  if (!e) return;
+  const splitName = e.split === "test" ? "test" : "validation";
+  document.querySelectorAll(".split-name").forEach((n) => { n.textContent = splitName; });
+  const total = e.sizes.reduce((sum, s) => sum + s.n, 0);
+  $("kept").textContent = `${number(total)} votes remain.`;
+  const SIZE_NAMES = { train: "Training", val: "Validation", test: "Test" };
+  barPlot($("sizes"), e.sizes.map((s) => ({ label: SIZE_NAMES[s.split], detail: `${number(s.prompts)} prompt groups`, value: s.n, kind: "steel" })),
+    { max: 40000, step: 10000, format: (x) => `${number(x)} (${percent(x / total)})`, tick: (t) => number(t), axisTitle: "Number of votes" });
+
+  const ex = e.example, outcome = ["A won", "B won", "It was a tie"][ex.y];
+  const names = { a: `A: ${ex.model_a}`, tie: "Tie", b: `B: ${ex.model_b}` };
+  $("example").innerHTML = shareBar({ a: ex.global[0], tie: ex.global[2], b: ex.global[1] }, names, "Baseline: model strength only")
+    + shareBar({ a: ex.ml[0], tie: ex.ml[2], b: ex.ml[1] }, names, "Prompt-aware model")
+    + `<p class="note">This is the first test comparison. ${outcome}. The log loss for this comparison is &minus;log(${percent(ex.ml[ex.y], 1)}) = ${(-Math.log(ex.ml[ex.y])).toFixed(2)} for the prompt-aware model.</p>`;
+
+  // Fit
+  const by = Object.fromEntries(e.fit.map((f) => [f.name, f])), ml = by.ml, base = by.global;
+  $("fit-lead").textContent = `The prompt-aware model fits the ${splitName} votes a little better than the baseline. `
+    + `Its log loss is ${ml.log_loss.toFixed(4)}, against ${base.log_loss.toFixed(4)}. Most of the improvement comes from the prediction of ties.`;
+  $("fit-table").innerHTML = `<thead><tr><th scope="col">Metric</th><th scope="col">Better</th>${e.fit.map((f) =>
+    `<th scope="col" class="${KIND[f.name]}">${f.label}</th>`).join("")}</tr></thead><tbody>${FIT_ROWS.map(([key, label, better, format]) => {
+    const values = e.fit.map((f) => f[key]).filter((v) => v != null);
+    const best = better === "lower" ? Math.min(...values) : Math.max(...values);
+    return `<tr><th scope="row">${label}</th><td class="dir">${better === "lower" ? "↓ lower" : "↑ higher"}</td>${e.fit.map((f) =>
+      `<td class="${f[key] === best ? "best" : ""}">${f[key] == null ? "<small>Not applicable</small>" : format(f[key])}</td>`).join("")}</tr>`;
+  }).join("")}</tbody>`;
+  const guess = by.guess.log_loss;
+  barPlot($("loss-plot"), ["frequency", "global", "ml"].map((k) => ({ label: by[k].label, value: guess - by[k].log_loss, kind: KIND[k] })),
+    { max: 0.06, step: 0.02, format: (x) => x.toFixed(4), tick: (t) => t.toFixed(2), axisTitle: "Decrease in log loss from 1.0986 (larger is better)" });
+  const lg = e.loss_gain;
+  $("loss-note").innerHTML = `The prompt-aware model decreases the log loss by a further ${lg.mean.toFixed(4)} (95% range ${lg.lo.toFixed(4)} to ${lg.hi.toFixed(4)}). `
+    + "The range does not include 0, so this better fit is real. But it is small.";
+  classPlot($("class-plot"), e.fit);
+  const bd = e.baseline_decided, sw = e.switched;
+  barPlot($("decided-plot"), [
+    { label: "Random choice", value: 0.5, kind: "faint" },
+    { label: "Baseline: stronger chatbot", value: bd.rate, lo: bd.lo, hi: bd.hi, kind: "steel" },
+    { label: "Prompt-aware choice", value: (bd.wins + sw.wins - sw.losses) / bd.n, kind: "gold" },
+  ], { max: 0.8, step: 0.2, format: (x) => percent(x, 1), tick: (t) => percent(t), axisTitle: `Share of ${number(bd.n)} decided ${splitName} votes won`, reference: 0.5 });
+  const shown = [...e.models.slice(0, 8), ...e.models.slice(-4)];
+  barPlot($("strength-plot"), shown.map((m) => ({ label: `${m.rank}. ${m.model}`, detail: `${number(m.decided)} decided votes`, value: m.win_rate, kind: m.rank <= 8 ? "steel" : "faint" })),
+    { max: 0.8, step: 0.2, format: (x) => percent(x, 1), tick: (t) => percent(t), axisTitle: "Share of decided training votes won", reference: 0.5 });
+
+  // Power
+  $("power-lead").textContent = `The test has ${number(e.n)} votes. But only the ${number(sw.n)} votes where the router selected a different chatbot can show a difference. `
+    + `With this test, a gain must be approximately +${(100 * e.mde).toFixed(2)} points per 100 or more for a good chance to see it. The measured gain is ${points(e.gain.mean)}.`;
+  const decided = sw.wins + sw.losses;
+  $("switch-plot").innerHTML = `<figure class="share counts"><figcaption>${number(sw.n)} votes where the two choices were different</figcaption>
+    <div class="bar" aria-hidden="true"><i class="win" style="flex-grow:${sw.wins}"></i><i class="tie" style="flex-grow:${sw.ties}"></i><i class="loss" style="flex-grow:${sw.losses}"></i></div>
+    <dl><div class="win"><dt>Prompt-aware choice won</dt><dd>${number(sw.wins)}</dd></div><div class="tie"><dt>Tie</dt><dd>${number(sw.ties)}</dd></div>
+    <div class="loss"><dt>Baseline choice won</dt><dd>${number(sw.losses)}</dd></div></dl></figure>
+    <p>Of the ${number(decided)} decided votes, the prompt-aware choice won ${percent(sw.rate, 1)} (95% range ${percent(sw.rate_lo, 1)} to ${percent(sw.rate_hi, 1)}).
+      A sign test gives p = ${sw.p.toFixed(2)}. This is the same as chance.</p>
+    <p class="note">A tie gives the same score to the two choices, so ties do not change the gain.</p>`;
+  powerPlot($("power-plot"), e.power_curve, { mde: e.mde, observed: e.gain.mean });
+  $("sizes-table").innerHTML = `<thead><tr><th scope="col">Gain to detect (points per 100)</th><th scope="col">Votes necessary</th><th scope="col">Power with this test</th></tr></thead>
+    <tbody>${e.sample_sizes.map((r) => `<tr><td>+${(100 * r.delta).toFixed(2)}</td><td>${number(r.n)}</td><td>${percent(r.power_now)}</td></tr>`).join("")}
+    <tr><td>${points(e.gain.mean)} (measured)</td><td>${number(Math.round(e.n * (e.mde / Math.max(Math.abs(e.gain.mean), 1e-6)) ** 2))}</td><td>${percent(0.05, 0)} or less</td></tr></tbody>`;
+  equivalencePlot($("equivalence-plot"), e.gain, e.equivalence);
+
+  $("can-say").innerHTML = [
+    `Chatbot strength predicts the vote well. The stronger chatbot wins ${percent(bd.rate, 1)} of decided votes. A random choice wins 50%.`,
+    `Reading the prompt did not make the routing choice better. The gain was ${points(e.gain.mean)} points per 100 (95% range ${points(e.gain.lo)} to ${points(e.gain.hi)}).`,
+    `The prompt makes the predicted chances a little better (log loss ${base.log_loss.toFixed(4)} to ${ml.log_loss.toFixed(4)}). This is mostly because the model predicts ties better. Ties do not change a routing choice.`,
+    `The gain is between ${points(-0.005)} and ${points(0.005)} points per 100 (equivalence test, p = ${e.equivalence[1].p.toFixed(3)}).`,
+    "This agrees with most router studies. Clear gains need much more data, more chatbots to choose from, or the answers themselves.",
+  ].map((t) => `<li>${t}</li>`).join("");
+}
+
 // ---------- What if ----------
 
 let finalGain = "";
@@ -325,7 +501,7 @@ addEventListener("scroll", () => { moveGraph(); lightWords(); }, { passive: true
 addEventListener("resize", moveGraph);
 
 // Charts draw themselves the first time they are seen
-for (const box of document.querySelectorAll(".plot, #heat, #ranking-table, #switched, #calibration")) {
+for (const box of document.querySelectorAll(".plot, #heat, #ranking-table, #switched, #calibration, .chart, .class-plot")) {
   if (still.matches) break;
   box.classList.add("waiting");
   inView(box, () => box.classList.remove("waiting"), { amount: 0.1 });
@@ -394,6 +570,7 @@ async function start() {
   update();
 
   latest(() => call("analytics"), showAnalytics, $("analytics-error"))();
+  latest(() => call("evaluation"), showEvaluation, $("method-error"))();
   const split = splitSwitch($("split"), splits, splits[0], () => results());
   const results = latest(() => call("results", { split: split() }), (r) => {
     if (split() === splits[0]) showVerdict(split(), r);

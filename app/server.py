@@ -9,6 +9,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from scipy.stats import binomtest, norm
 from starlette.applications import Starlette
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware import Middleware
@@ -23,9 +24,11 @@ from optiroute.data import load_comparisons
 from optiroute.evaluation import (
     calibration_table,
     category_scores,
+    cluster_bootstrap,
     cluster_se,
     policy_choices,
     policy_table,
+    prob_metrics,
     utility,
 )
 from optiroute.router import Router
@@ -162,6 +165,96 @@ def sensitivity(split, tie, tau, models=None):
             "gain_hi": row["gain_hi"], "thresholds": thresholds, "ties": ties}
 
 
+PREDICTORS = {"guess": "Equal chances (1/3 each)", "frequency": "Outcome shares only",
+              "global": "Baseline: model strength only", "ml": "Prompt-aware model"}
+Z95, Z90, Z80 = norm.ppf(0.975), norm.ppf(0.95), norm.ppf(0.8)
+
+
+def fit_row(p, y):
+    """Fit metrics for one set of predicted chances (columns A, B, tie)."""
+    m = prob_metrics(p, y)
+    decided = y != TIE
+    return {"log_loss": m["log_loss"], "brier": float(((p - np.eye(3)[y]) ** 2).sum(axis=1).mean()),
+            "accuracy": float((p.argmax(axis=1) == y).mean()), "balanced_accuracy": m["balanced_accuracy"],
+            "macro_f1": float(np.mean([c["f1"] for c in m["per_class"].values()])), "ece": m["ece"],
+            "per_class": m["per_class"],
+            "decided_accuracy": float(((p[:, B] > p[:, A]).astype(int) == y)[decided].mean())}
+
+
+@lru_cache
+def evaluation():
+    """Method, fit, power and equivalence numbers, all computed from the stored predictions."""
+    preds, r, votes = predictions(), router(), training_votes()
+    split = "test" if "test" in preds else "val"
+    data = preds[split]
+    y, groups, n = data["y"].to_numpy(), data["group_id"].to_numpy(), len(data)
+
+    shares = np.bincount(votes["y"], minlength=3) / len(votes)
+    chances = {"guess": np.full((n, 3), 1 / 3), "frequency": np.tile(shares, (n, 1)),
+               "global": data[["g_a", "g_b", "g_tie"]].to_numpy(), "ml": data[["p_a", "p_b", "p_tie"]].to_numpy()}
+    fit = [{"name": k, "label": PREDICTORS[k]} | fit_row(p, y) for k, p in chances.items()]
+    for row in fit[:2]:
+        row["decided_accuracy"] = None     # these give both models the same chance, so they cannot pick a winner
+    rows = np.arange(n)
+    loss_gain = cluster_bootstrap(np.log(chances["ml"][rows, y]) - np.log(chances["global"][rows, y]), groups)
+
+    choice = policy_choices(data, r.tau)
+    ml, base = choice["ml"].to_numpy(), choice["global"].to_numpy()
+    switched = ml != base
+    wins, ties = int(((y == ml) & switched).sum()), int(((y == TIE) & switched).sum())
+    losses = int(switched.sum()) - wins - ties
+    sign = binomtest(wins, wins + losses)
+    decided = y != TIE
+    base_wins = int(((y == base) & decided).sum())
+    base_test = binomtest(base_wins, int(decided.sum()))
+
+    difference = utility(ml, y) - utility(base, y)
+    gain, se = float(difference.mean()), cluster_se(difference, groups)
+    boot = cluster_bootstrap(difference, groups)
+    mde = (Z95 + Z80) * se
+
+    def power(delta):
+        return float(norm.cdf(delta / se - Z95) + norm.cdf(-delta / se - Z95))
+
+    def tost(margin):
+        return float(max(norm.sf((gain + margin) / se), norm.sf((margin - gain) / se)))
+
+    comparisons = pd.read_parquet(common.COMPARISONS, columns=["split", "group_id", "eligible"])
+    comparisons = comparisons[comparisons["eligible"]]
+    sizes = comparisons.groupby("split").agg(n=("group_id", "size"), prompts=("group_id", "nunique"))
+
+    decided_votes = votes[votes["y"] != TIE]
+    winner = np.where(decided_votes["y"] == A, decided_votes["model_a"], decided_votes["model_b"])
+    played = pd.concat([decided_votes["model_a"], decided_votes["model_b"]]).value_counts()
+    won = pd.Series(winner).value_counts().reindex(played.index, fill_value=0)
+    strength = sorted(zip(r.model_names, r.saved["alpha"]), key=lambda m: -m[1])
+    models = [{"model": m, "rank": i + 1, "strength": float(a), "decided": int(played.get(m, 0)),
+               "win_rate": float(won.get(m, 0) / played[m]) if played.get(m, 0) else None}
+              for i, (m, a) in enumerate(strength)]
+
+    return {
+        "split": split, "n": n, "tau": r.tau, "family": r.family, "feature_set": r.saved.get("feature_set"),
+        "sizes": [{"split": s, "n": int(sizes.loc[s, "n"]), "prompts": int(sizes.loc[s, "prompts"])}
+                  for s in ["train", "val", "test"] if s in sizes.index],
+        "fit": fit, "loss_gain": loss_gain,           # log loss of the baseline minus the prompt-aware model's
+        "example": {"model_a": data["model_a"].iloc[0], "model_b": data["model_b"].iloc[0],
+                    "y": int(y[0]), "ml": chances["ml"][0].tolist(), "global": chances["global"][0].tolist()},
+        "switched": {"n": int(switched.sum()), "wins": wins, "ties": ties, "losses": losses,
+                     "p": float(sign.pvalue), "rate": wins / (wins + losses),
+                     "rate_lo": float(sign.proportion_ci().low), "rate_hi": float(sign.proportion_ci().high)},
+        "baseline_decided": {"n": int(decided.sum()), "wins": base_wins, "rate": base_wins / int(decided.sum()),
+                             "lo": float(base_test.proportion_ci().low), "hi": float(base_test.proportion_ci().high)},
+        "gain": {"mean": gain, "lo": boot["lo"], "hi": boot["hi"], "se": se,
+                 "lo90": gain - Z90 * se, "hi90": gain + Z90 * se},
+        "mde": mde,
+        "power_curve": [{"delta": d / 100, "power": power(d / 100)} for d in np.arange(0, 2.01, 0.05).round(2)],
+        "sample_sizes": [{"delta": d / 100, "n": round(n * (mde / (d / 100)) ** 2), "power_now": power(d / 100)}
+                         for d in [0.25, 0.5, 1, 2]],
+        "equivalence": [{"margin": m / 100, "p": tost(m / 100)} for m in [0.25, 0.5, 0.75, 1]],
+        "models": models,
+    }
+
+
 def records(table):
     """Rows as plain dicts. Missing numbers become null, which JSON allows and NaN does not."""
     return table.astype(object).where(table.notna(), None).to_dict("records")
@@ -208,7 +301,7 @@ class Page(StaticFiles):
 
 
 app = Starlette(
-    routes=[*[Route(f"/api/{f.__name__}", api(f)) for f in (setup, analytics)],
+    routes=[*[Route(f"/api/{f.__name__}", api(f)) for f in (setup, analytics, evaluation)],
             *[Route(f"/api/{f.__name__}", api(f), methods=["POST"]) for f in (rank, compare, results, sensitivity)],
             Mount("/", Page(directory=Path(__file__).parent / "static", html=True))],
     middleware=[Middleware(GZipMiddleware)], max_body_size=200_000)
