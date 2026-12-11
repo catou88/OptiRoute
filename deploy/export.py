@@ -10,9 +10,9 @@ import pandas as pd
 from optiroute import common
 
 OUT = Path(__file__).parent
-COLUMNS = ["model_a", "model_b", "y", "category", "split", "eligible"]    # leaves out people's prompts
+COLUMNS = ["model_a", "model_b", "y", "category", "split", "group_id", "eligible"]    # leaves out people's prompts
 
 for name in ["final_model.joblib", "predictions_val.parquet", "predictions_test.parquet"]:
     shutil.copy(common.ARTIFACTS / name, OUT / name)
 votes = pd.read_parquet(common.COMPARISONS, columns=COLUMNS)
-votes[votes["split"] == "train"].to_parquet(OUT / "comparisons.parquet", index=False)
+votes.to_parquet(OUT / "comparisons.parquet", index=False)    # every split: the method section counts votes and prompt groups in each
