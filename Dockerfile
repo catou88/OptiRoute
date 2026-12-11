@@ -9,6 +9,7 @@ RUN uv sync --frozen --no-dev --no-install-project --no-cache
 COPY src ./src
 COPY app ./app
 COPY deploy/comparisons.parquet ./data/processed/
+COPY extensions/presentation_numbers.json ./extensions/
 COPY deploy/final_model.joblib deploy/predictions_val.parquet deploy/predictions_test.parquet ./artifacts/
 # The website hides test results older than the model, so give every file the same date
 RUN touch -d @0 artifacts/*
