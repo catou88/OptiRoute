@@ -173,6 +173,7 @@ dl .a { --c: var(--a); } dl .tie { --c: var(--tie); } dl .b { --c: var(--b); }
 .results > h3 { margin-top: 88px; }
 .columns { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 48px 80px; margin-top: 72px; }
 .columns.even { grid-template-columns: minmax(0, 4fr) minmax(0, 6fr); }
+.columns.single { grid-template-columns: minmax(0, 1fr); }
 .columns .note { margin-top: 16px; }
 .terms { align-self: start; font-size: .94rem; color: var(--soft); }
 .terms dt { font-weight: 580; color: var(--ink); } .terms dd + dt { margin-top: 14px; }
@@ -239,7 +240,10 @@ dl .win { --c: var(--win); } dl .loss { --c: var(--loss); }
 #switch-plot { margin-top: 22px; } #switch-plot > p { margin-top: 18px; color: var(--text); } #switch-plot .note { color: var(--soft); }
 
 /* ---------- Method, fit, power, research, meaning ---------- */
-:is(.method, .fit, .power, .research, .meaning) > h3 { margin: 72px 0 16px; }
+:is(.method, .fit, .power, .research, .meaning, .models, .cost) > h3 { margin: 72px 0 16px; }
+.columns h3 + .note { margin: 0 0 8px; } .columns .scroll + h3 { margin-top: 40px; }
+.chart .curve.steel { stroke: var(--steel); stroke-dasharray: 6 5; } .chart .curve.gold { stroke: var(--gold); }
+.metrics td.num, .metrics th.num { text-align: right; } .metrics tr.chosen td, .metrics tr.chosen th { color: var(--ink); font-weight: 680; }
 .steps { display: grid; gap: 16px; max-width: 74ch; margin: 0; padding-left: 1.6em; color: var(--text); }
 .steps strong { color: var(--ink); font-weight: 580; } .steps li::marker { color: var(--gold); font-weight: 620; }
 .terms.wide { align-self: start; } .terms.wide dd { max-width: 52ch; }
