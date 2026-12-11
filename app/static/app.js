@@ -512,6 +512,70 @@ for (const link of document.querySelectorAll("nav a")) {
 liquidGlass($("top"), { edge: 14, bend: 46, blur: 3 });
 liquidGlass($("panel"), { edge: 26, bend: 90, blur: 7 });
 
+// ---------- Data, model choice and cost (extensions/presentation_numbers.py) ----------
+
+const FAMILIES = { davidson: "Davidson (one strength per chatbot)", logistic: "Logistic regression", boosting: "Gradient boosting", forest: "Random forest" };
+const INPUTS = { ids: "Chatbots only", eng: "+ 18 prompt values", eng_text: "+ prompt text" };
+const MARKS = ["●", "▲", "■"];
+
+function showExtras(x) {
+  if (!x) return;
+  const c = x.cleaning;
+  $("cleaning").innerHTML = `<tbody>
+    <tr><th scope="row">Votes in the release</th><td class="num">${number(c.raw)}</td></tr>
+    <tr><th scope="row">Removed: more than one turn</th><td class="num">−${number(c.multi_turn)}</td></tr>
+    <tr><th scope="row">Votes with one turn</th><td class="num">${number(c.single_turn)}</td></tr>
+    <tr><th scope="row">Removed: a chatbot with too few training votes <small>(${c.excluded_models.join(", ")})</small></th><td class="num">−${number(c.ineligible)}</td></tr>
+    <tr class="chosen"><th scope="row">Votes used</th><td class="num">${number(c.eligible)}</td></tr></tbody>`;
+  $("cutoffs").innerHTML = `<thead><tr><th scope="col">Similarity cutoff</th><th scope="col" class="num">Prompt groups</th></tr></thead><tbody>${
+    x.cutoffs.map((r) => `<tr class="${r.official ? "chosen" : ""}"><th scope="row">${r.cutoff}${r.official ? " (used)" : ""}</th><td class="num">${number(r.groups)}</td></tr>`).join("")}</tbody>`;
+  const iv = x.intervals, width = (r) => 100 * (r.hi - r.lo);
+  $("intervals").innerHTML = `<thead><tr><th scope="col">Resample</th><th scope="col" class="num">95% range of the test gain</th><th scope="col" class="num">Width</th></tr></thead><tbody>${
+    [["Single votes", iv.rows, false], ["Whole prompt groups (used)", iv.prompts, true]].map(([label, r, used]) =>
+      `<tr class="${used ? "chosen" : ""}"><th scope="row">${label}</th><td class="num">${points(r.lo)} to ${points(r.hi)}</td><td class="num">${width(r).toFixed(3)}</td></tr>`).join("")}</tbody>`;
+  const change = 1 - width(iv.prompts) / width(iv.rows);
+  $("interval-note").textContent = `Keeping copies together made the range ${percent(Math.abs(change), 1)} ${change > 0 ? "narrower" : "wider"}. `
+    + "It stops a test prompt from also being a training prompt. It does not have to widen every range.";
+
+  // Model choice
+  const m = x.models, cell = (f, s) => m.table.find((r) => r.family === f && r.feature_set === s);
+  $("model-table").innerHTML = `<thead><tr><th scope="col">Model</th>${Object.values(INPUTS).map((t) => `<th scope="col" class="num">${t}</th>`).join("")}</tr></thead><tbody>${
+    Object.entries(FAMILIES).map(([f, name]) => `<tr><th scope="row">${name}</th>${Object.keys(INPUTS).map((s) => {
+      const r = cell(f, s), mark = m.rules.map((rule, k) => (rule.family === f && rule.feature_set === s ? MARKS[k] : "")).join("");
+      const base = f === "davidson" && s === "ids";
+      return `<td class="num${mark ? " best" : ""}">${r.log_loss.toFixed(4)}${base ? " <small>(baseline)</small>" : ""}${mark ? ` ${mark}` : ""}</td>`;
+    }).join("")}</tr>`).join("")}</tbody>`;
+  $("model-note").textContent = `Lower is better. The baseline, global strength only, has ${m.global_log_loss.toFixed(4)}. `
+    + "The rule compared only models that read the prompt, and set aside those that fit worse than the baseline (both random forests). "
+    + "Settings were tuned on 3 parts of the training votes in turn.";
+  gainPlot($("rule-plot"), m.rules.map((r, k) => ({ label: `${MARKS[k]} ${r.rule}`, detail: `${FAMILIES[r.family].split(" (")[0]}, ${INPUTS[r.feature_set]}`,
+    gain: r.gain, gain_lo: r.gain_lo, gain_hi: r.gain_hi, gold: r.official })));
+
+  // Cost
+  const k = x.cost;
+  $("cost-lead").textContent = `An offline scenario on ${number(k.n)} test comparisons between a higher-tier chatbot (GPT-4 and the full Claude models) and a lower-tier one. `
+    + `We suppose that a higher-tier answer costs ${k.ratio} units and a lower-tier answer costs 1. A cost-aware policy chooses the higher tier only if its chance to win, minus its chance to lose, `
+    + `is more than ${k.lam} × the extra cost (${k.margin.toFixed(2)} here). Nothing is retrained, and the costs are assumptions.`;
+  const curve = (name) => k.curves[name].slice().sort((a, b) => a.cost - b.cost || a.score - b.score);
+  const f = frame({ lo: 1, hi: k.ratio, ticks: Array.from({ length: k.ratio }, (_, i) => i + 1), format: String, title: "Cost per answer (assumed units)" },
+    { lo: 0.3, hi: 0.7, ticks: [0.3, 0.4, 0.5, 0.6, 0.7], format: (t) => Math.round(100 * t), title: "Score per 100 comparisons" },
+    narrow() ? 360 : 520, narrow() ? 320 : 300);
+  const path = (pts) => pts.map((p, i) => `${i ? "L" : "M"}${f.px(p.cost).toFixed(1)} ${f.py(p.score).toFixed(1)}`).join("");
+  const dots = k.policies.map((p) => `<circle class="point${p.policy.startsWith("Prompt") ? " gold" : ""}" cx="${f.px(p.cost)}" cy="${f.py(p.score)}" r="4.5"
+    data-tip="${p.policy}<br>Cost ${p.cost.toFixed(3)}, score ${(100 * p.score).toFixed(2)}"/>`).join("");
+  $("cost-plot").innerHTML = `<svg viewBox="0 0 ${f.width} ${f.height}" role="img" aria-label="Score against cost for the prompt-aware and global-strength policies. The two curves almost overlap.">
+    ${f.axes}<path class="curve steel" d="${path(curve("global"))}"/><path class="curve gold" d="${path(curve("prompt"))}"/>${dots}</svg>`;
+  $("cost-policies-title").textContent = `At a margin of ${k.margin.toFixed(2)} (costs 1 and ${k.ratio})`;
+  $("cost-policies").innerHTML = `<thead><tr><th scope="col">Policy</th><th scope="col" class="num">Cost per answer</th><th scope="col" class="num">Score per 100</th></tr></thead><tbody>${
+    k.policies.map((p) => `<tr><th scope="row">${p.policy}</th><td class="num">${p.cost.toFixed(3)}</td><td class="num">${(100 * p.score).toFixed(2)}</td></tr>`).join("")}</tbody>`;
+  $("cost-ratios").innerHTML = `<thead><tr><th scope="col">Cost ratio</th><th scope="col" class="num">Margin</th><th scope="col" class="num">Saving</th><th scope="col" class="num">Score change (95% range)</th></tr></thead><tbody>${
+    k.sensitivity.map((r) => `<tr class="${r.ratio === k.ratio ? "chosen" : ""}"><th scope="row">${r.ratio}×</th><td class="num">${r.margin.toFixed(3)}</td><td class="num">${percent(r.saving, 1)}</td>
+      <td class="num">${points(r.score_change)} <small>${points(r.lo)} to ${points(r.hi)}</small></td></tr>`).join("")}</tbody>`;
+  $("cost-note").textContent = "Saving and score change compare the cost-aware prompt-aware policy with the quality-first one on the same comparisons. "
+    + "The margin is an illustration, not chosen on the test votes. The costs leave out tokens, latency and the router itself. "
+    + "The global-strength policy makes a similar trade, so this does not show an advantage from reading the prompt.";
+}
+
 // ---------- Start ----------
 
 async function start() {
@@ -571,6 +635,7 @@ async function start() {
 
   latest(() => call("analytics"), showAnalytics, $("analytics-error"))();
   latest(() => call("evaluation"), showEvaluation, $("method-error"))();
+  latest(() => call("extras"), showExtras, $("extras-error"))();
   const split = splitSwitch($("split"), splits, splits[0], () => results());
   const results = latest(() => call("results", { split: split() }), (r) => {
     if (split() === splits[0]) showVerdict(split(), r);

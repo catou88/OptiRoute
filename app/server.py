@@ -3,6 +3,7 @@
 Run it with: uv run uvicorn --app-dir app server:app
 Restart it to pick up new results.
 """
+import json
 from functools import lru_cache
 from inspect import signature
 from pathlib import Path
@@ -255,6 +256,16 @@ def evaluation():
     }
 
 
+EXTRAS = Path(__file__).resolve().parent.parent / "extensions" / "presentation_numbers.json"
+
+
+def extras():
+    """The data, model-choice and cost numbers from extensions/presentation_numbers.py."""
+    if not EXTRAS.exists():
+        raise ValueError("These numbers are missing. Create them with: uv run python extensions/presentation_numbers.py")
+    return json.loads(EXTRAS.read_text())
+
+
 def records(table):
     """Rows as plain dicts. Missing numbers become null, which JSON allows and NaN does not."""
     return table.astype(object).where(table.notna(), None).to_dict("records")
@@ -301,7 +312,7 @@ class Page(StaticFiles):
 
 
 app = Starlette(
-    routes=[*[Route(f"/api/{f.__name__}", api(f)) for f in (setup, analytics, evaluation)],
+    routes=[*[Route(f"/api/{f.__name__}", api(f)) for f in (setup, analytics, evaluation, extras)],
             *[Route(f"/api/{f.__name__}", api(f), methods=["POST"]) for f in (rank, compare, results, sensitivity)],
             Mount("/", Page(directory=Path(__file__).parent / "static", html=True))],
     middleware=[Middleware(GZipMiddleware)], max_body_size=200_000)
