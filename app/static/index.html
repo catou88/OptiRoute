@@ -17,8 +17,7 @@
 <header class="top" id="top">
   <a class="brand" href="#start" aria-label="OptiRoute"><img src="brand/optiroute.svg" alt="" width="24" height="24"><span>OptiRoute</span></a>
   <nav aria-label="Sections">
-    <a href="#demo">Demo</a><a href="#method">Method</a><a href="#evaluations">Results</a><a href="#fit" class="wide-only">Fit</a><a href="#research">Research</a><a href="#whatif" class="wide-only">What if</a>
-  </nav>
+    <a href="#demo">Demo</a><a href="#method">Method</a><a href="#models" class="wide-only">Models</a><a href="#evaluations">Results</a><a href="#fit" class="wide-only">Fit</a><a href="#research">Research</a><a href="#whatif" class="wide-only">What if</a><a href="#cost" class="wide-only">Cost</a></nav>
 </header>
 
 <main>
@@ -124,13 +123,29 @@
       <li><strong>Keep the usable votes.</strong> We kept only prompts with one turn. We also removed chatbots with too few training votes. <span id="kept"></span></li>
       <li><strong>Split the votes by prompt.</strong> We put 70% of the prompts in training, 15% in validation and 15% in test. Copies of the same prompt always go to the same part. Thus no test prompt is also a training prompt.</li>
       <li><strong>Measure each prompt.</strong> We calculate 18 values for each prompt. Examples are the length, the number of lines, and signs of code, mathematics or a writing task.</li>
-      <li><strong>Train the models.</strong> We trained each model on the training votes only. We used 5 parts of the training votes in turn to select the settings.</li>
+      <li><strong>Train the models.</strong> We trained each model on the training votes only. We used 3 parts of the training votes in turn to select the settings.</li>
       <li><strong>Select one model.</strong> We compared the models on the validation votes. We selected the model type, the prompt values, the settings and a small correction to the predicted chances (temperature 1.16).</li>
       <li><strong>Test one time.</strong> We scored the selected model one time on the test votes. These votes had no effect on the training or the selection.</li>
     </ol>
 
     <h3>Votes in each part of the data</h3>
     <div id="sizes" class="plot"></div>
+
+    <p id="extras-error" class="error" role="alert" hidden></p>
+    <div class="columns even">
+      <div>
+        <h3>How the votes were cleaned</h3>
+        <div class="scroll"><table id="cleaning" class="metrics"></table></div>
+      </div>
+      <div>
+        <h3>Copies of the same prompt</h3>
+        <p class="note">Two prompts count as copies when their text is at least this similar. All copies of a prompt go to the same part of the data.</p>
+        <div class="scroll"><table id="cutoffs" class="metrics"></table></div>
+        <h3>Does keeping copies together widen the range?</h3>
+        <div class="scroll"><table id="intervals" class="metrics"></table></div>
+        <p class="note" id="interval-note"></p>
+      </div>
+    </div>
 
     <div class="columns even">
       <div>
@@ -153,6 +168,17 @@
         <dd>We resampled whole prompts 5,000 times (a cluster bootstrap). 95% of the results are in this range.</dd>
       </dl>
     </div>
+  </section>
+
+  <section id="models" class="models">
+    <h2>Which model we chose</h2>
+    <p class="lead">We trained four types of model, each with three sets of inputs. Then we chose one with a rule that we fixed before we saw any results.</p>
+    <h3>Log loss on the validation votes</h3>
+    <div class="scroll"><table id="model-table" class="metrics"></table></div>
+    <p class="note" id="model-note"></p>
+    <h3>Would another rule choose a different model?</h3>
+    <div id="rule-plot" class="plot"></div>
+    <p class="note">Gain on the validation votes, with its 95% range. These gains are optimistic, because the same votes chose the model. Only the model that the rule fixed in advance chose was scored on the test votes.</p>
   </section>
 
   <section id="evaluations" class="results">
@@ -284,21 +310,11 @@
         <tr><th scope="row"><a href="https://arxiv.org/abs/2403.12031">RouterBench</a> (Hu et al., 2024)</th><td>Benchmark tasks with correct answers</td><td>11</td><td>Prompt only</td><td>Equal to the best single chatbot. &ldquo;None significantly outperform&rdquo; the baseline router.</td><td>No</td></tr>
         <tr><th scope="row"><a href="https://arxiv.org/abs/2309.15789">Shnitzer et al., 2023</a></th><td>29 HELM benchmark tasks</td><td>More than 2</td><td>Prompt only</td><td>Accuracy 0.694 against 0.688 (+0.006).</td><td>No</td></tr>
         <tr><th scope="row"><a href="https://arxiv.org/abs/2601.07206">LLMRouterBench</a> (Li et al., 2026)</th><td>About 400,000 benchmark items</td><td>33</td><td>Prompt only</td><td>The best routers gain up to 4% accuracy. Several routers do not do better than the best single chatbot.</td><td>Average of 5 runs</td></tr>
-        <tr><th scope="row"><a href="https://www.kaggle.com/competitions/lmsys-chatbot-arena">Kaggle competition</a> (2024)</th><td>The same 55k release, plus a hidden test set of 25,000</td><td>Not a router</td><td>Prompt <em>and both answers</em></td><td>Teams fine-tuned Gemma-2-9B models to predict the vote. They do not select a chatbot before the answers exist.</td><td>Leaderboard only</td></tr>
       </tbody>
     </table></div>
-    <p class="note">Sources: the papers linked in the table. We did not find the final Kaggle log loss values in the sources that we read.</p>
+    <p class="note">Sources: the papers linked in the table.</p>
 
-    <div class="columns even">
-      <div>
-        <h3>Why the Kaggle teams predict better</h3>
-        <ul class="plain">
-          <li>People vote on the answers, not on the prompt. The Kaggle models read both answers. A router must select a chatbot before an answer exists.</li>
-          <li>The answers show a refusal, an empty answer, an error, or the length. These items change many votes.</li>
-          <li>A chatbot gives a different answer each time. For a router, this is chance. For a Kaggle model, it is visible.</li>
-          <li>A very simple rule shows this: &ldquo;select the longer answer&rdquo; wins 62.1% of the decided test votes. It uses no information about the chatbots.</li>
-        </ul>
-      </div>
+    <div class="columns single">
       <div>
         <h3>How to show a real difference</h3>
         <ul class="plain">
@@ -343,6 +359,25 @@
     <div class="outcome">
       <p id="whatif-error" class="error" role="alert" hidden></p>
       <div id="outcome"></div>
+    </div>
+  </section>
+
+  <section id="cost" class="cost">
+    <h2>When is a more expensive chatbot worth it?</h2>
+    <p class="lead" id="cost-lead"></p>
+    <div class="columns even">
+      <div>
+        <h3>Cost against score</h3>
+        <div id="cost-plot" class="chart"></div>
+        <p class="legend"><span class="key gold"></span>Prompt-aware <span class="key steel"></span>Global strength</p>
+      </div>
+      <div>
+        <h3 id="cost-policies-title"></h3>
+        <div class="scroll"><table id="cost-policies" class="metrics"></table></div>
+        <h3>Other cost ratios</h3>
+        <div class="scroll"><table id="cost-ratios" class="metrics"></table></div>
+        <p class="note" id="cost-note"></p>
+      </div>
     </div>
   </section>
 
