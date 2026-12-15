@@ -4,43 +4,45 @@
 <meta charset="utf-8">
 <title>OptiRoute: Final Report (IEOR 242A, Team 18)</title>
 <style>
-  @page { size: letter; margin: 0.7in 0.75in 0.75in; }
-  body { font-family: "Charter", "Georgia", serif; font-size: 10.4pt; line-height: 1.38; color: #1a1a1a; margin: 0; }
-  h1 { font-family: "Helvetica Neue", Arial, sans-serif; font-size: 19pt; margin: 0 0 2px; letter-spacing: -.01em; }
-  h2 { font-family: "Helvetica Neue", Arial, sans-serif; font-size: 12.2pt; margin: 14px 0 4px; color: #0d2a4d; border-bottom: 1px solid #c9d3e3; padding-bottom: 2px; }
-  h3 { font-family: "Helvetica Neue", Arial, sans-serif; font-size: 10.6pt; margin: 9px 0 3px; color: #0d2a4d; }
-  p { margin: 4px 0 6px; text-align: justify; hyphens: auto; }
-  .sub { font-family: "Helvetica Neue", Arial, sans-serif; font-size: 10.5pt; color: #444; margin: 0 0 2px; }
-  .meta { font-family: "Helvetica Neue", Arial, sans-serif; font-size: 9pt; color: #444; margin: 2px 0 10px; }
-  .meta a { color: #1d4f91; }
-  .abstract { background: #f2f5fa; border-left: 3px solid #1d4f91; padding: 7px 10px; margin: 8px 0 10px; }
-  table { border-collapse: collapse; width: 100%; margin: 5px 0 4px; font-family: "Helvetica Neue", Arial, sans-serif; font-size: 8.4pt; }
-  th, td { padding: 2.5px 5px; border-bottom: 1px solid #dde3ec; text-align: left; vertical-align: top; }
-  thead th { border-bottom: 1.4px solid #0d2a4d; font-weight: 600; }
-  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  tr.hl td, tr.hl th { background: #fff4d6; }
-  .cap { font-family: "Helvetica Neue", Arial, sans-serif; font-size: 8.2pt; color: #555; margin: 1px 0 8px; text-align: left; }
-  figure { margin: 6px 0 6px; text-align: center; break-inside: avoid; }
+  @page { size: letter; margin: 0.75in 0.8in 0.8in; }
+  body { font-family: "Times New Roman", Times, serif; font-size: 10.5pt; line-height: 1.25; color: #000; margin: 0; }
+  h1 { font-size: 20pt; font-weight: bold; margin: 0 0 6px; }
+  h2 { font-size: 14pt; font-weight: bold; margin: 13px 0 4px; }
+  h3 { font-size: 11.5pt; font-weight: bold; margin: 10px 0 4px; }
+  h2, h3 { break-after: avoid; }
+  p { margin: 0 0 6px; text-align: left; }
+  .sub { font-size: 14pt; font-weight: bold; margin: 0 0 8px; }
+  .sub2 { font-size: 11pt; font-weight: bold; margin: 0 0 8px; }
+  .meta { margin: 0 0 8px; }
+  a { color: #1a3d8f; text-decoration: underline; }
+  .meta a { margin-left: 10px; }
+  .abstract { margin: 8px 0 10px; } .abstract p { margin: 0; }
+  table { border-collapse: collapse; width: 100%; margin: 4px 0 10px; font-size: 9pt; line-height: 1.2; break-inside: avoid; border: 1px solid #b8b8b8; }
+  th, td { padding: 2.5px 5px; border-bottom: 1px solid #d0d0d0; text-align: left; vertical-align: top; }
+  thead th { background: #e9e9e9; font-weight: bold; border-bottom: 1px solid #b8b8b8; }
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+  tr.hl td { font-weight: bold; }
+  .cap { font-size: 9.5pt; color: #000; margin: 2px 0 6px; text-align: left; break-after: avoid; }
+  figure { margin: 6px 0 8px; text-align: center; break-inside: avoid; }
   figure img { max-width: 100%; }
-  ul { margin: 3px 0 6px; padding-left: 18px; } li { margin: 1.5px 0; }
-  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-  .box { border: 1px solid #c9d3e3; padding: 6px 9px; margin: 6px 0; break-inside: avoid; }
+  ul { margin: 2px 0 8px; padding-left: 22px; } li { margin: 2px 0; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .box { border: 1px solid #b8b8b8; padding: 6px 10px; margin: 6px 0 10px; break-inside: avoid; }
+  .box ul { margin-bottom: 2px; }
   .pb { break-before: page; }
-  h2, h3 { break-after: avoid; } table, .abstract { break-inside: avoid; }
-  .small { font-size: 9pt; }
-  .tag { font-family: "Helvetica Neue", Arial, sans-serif; font-size: 7.6pt; font-weight: 600; color: #fff; background: #1d4f91; padding: 0 4px; border-radius: 2px; }
-  a { color: #1d4f91; text-decoration: none; }
-  .refs p { text-align: left; font-size: 8.8pt; margin: 2px 0; padding-left: 14px; text-indent: -14px; }
-  code { font-size: 8.8pt; }
+  .small { font-size: 10pt; }
+  .tag { font-style: italic; font-weight: normal; font-size: inherit; color: #000; background: none; padding: 0; }
+  .refs p { text-align: left; font-size: 10pt; margin: 2px 0; padding-left: 16px; text-indent: -16px; }
+  code { font-family: "Courier New", Courier, monospace; font-size: 9.5pt; }
 </style>
 </head>
 <body>
 
-<h1>OptiRoute: Does Reading the Prompt Help Choose the Better Chatbot?</h1>
-<p class="sub">IEOR 242A Final Project Report &middot; Team 18 &middot; Fall 2026</p>
-<p class="meta">Chen Chen Yeh, Anastasios Vemmos, Mia Li, Irene Yang, Catherine Zheng<br>
-Code: <a href="https://github.com/catou88/OptiRoute">github.com/catou88/OptiRoute</a> &middot; Prototype: <a href="https://optiroute.cloud.run/">optiroute.cloud.run</a> &middot; Data: <a href="https://huggingface.co/datasets/lmarena-ai/arena-human-preference-55k">lmarena-ai/arena-human-preference-55k</a></p>
-
+<h1>IEOR 242A Final Project Report</h1>
+<p class="sub">OptiRoute: prompt-aware LLM routing</p>
+<p class="sub2">Does reading the prompt help choose the better chatbot? Evidence from 49,847 Chatbot Arena votes</p>
+<p>Team 18 &middot; Chen Chen Yeh, Anastasios Vemmos, Mia Li, Irene Yang, Catherine Zheng &middot; Fall 2026</p>
+<p class="meta">Project materials <a href="https://github.com/catou88/OptiRoute">GitHub repository (code)</a> <a href="https://optiroute.cloud.run/">Prototype website</a> <a href="https://huggingface.co/datasets/lmarena-ai/arena-human-preference-55k">Dataset</a></p>
 <div class="abstract">
 <p><b>Summary.</b> A team that deploys an AI assistant with access to several large language models (LLMs) must decide, before any answer exists, which model should answer each prompt. We used 49,847 Chatbot Arena human votes to predict, from the prompt and the two candidate models alone, whether users prefer model A, model B or neither. We compared four model families (Davidson/Bradley&ndash;Terry, multinomial logistic regression, gradient boosting, random forest) against two baselines, and turned the predictions into routing policies. On 7,487 held-out comparisons, the prompt-aware router scored <b>+0.03 points per 100 comparisons</b> over always choosing the globally stronger model (95% CI &minus;0.52 to +0.59): no detectable gain. Following feedback on our presentation, we added a <b>fallback analysis</b>: when a bad first answer can be noticed and the other model asked, the first pick matters much less, and a &ldquo;start cheap, escalate on a bad answer&rdquo; cascade matches or beats always paying for the stronger model at 29&ndash;51% lower cost (5&times; cost ratio) once at least ~57% of bad answers are noticed. We also extended the prototype dashboard with these results.</p>
 </div>
@@ -50,6 +52,7 @@ Code: <a href="https://github.com/catou88/OptiRoute">github.com/catou88/OptiRout
 
 <h2>2. Data</h2>
 <p>We use the public Chatbot Arena human-preference release (pinned revision, verified by SHA-256). Each row is a prompt, two anonymous chatbots, their answers and one human vote: A wins, B wins or tie. We never use the answers as inputs, because a router has to decide before they exist.</p>
+<p class="cap">Table 1. Data cleaning and prompt grouping.</p>
 <table>
 <thead><tr><th>Step</th><th class="n">Rows</th><th>Notes</th></tr></thead>
 <tbody>
@@ -67,6 +70,7 @@ Code: <a href="https://github.com/catou88/OptiRoute">github.com/catou88/OptiRout
 <p>Every model outputs P(A wins), P(B wins), P(tie). <b>Baseline 1</b> predicts the training outcome frequencies. <b>Baseline 2</b> is a <i>global Davidson</i> model, a Bradley&ndash;Terry model with ties, with one strength per chatbot and no prompt information. The four compared families are: <b>prompt-aware Davidson</b> (each chatbot&rsquo;s strength is linear in the prompt features); <b>multinomial logistic regression</b> with chatbot &times; feature interactions; <b>gradient boosting</b> (histogram GBM, chatbot IDs as categorical); and a <b>random forest</b>. The classifiers are trained on both A/B orders and averaged, so swapping A and B swaps the probabilities exactly. Hyperparameters were tuned by grouped 3-fold CV on training data with log loss; probabilities were temperature-calibrated on validation.</p>
 <h3>Model selection rule (fixed before seeing results)</h3>
 <p>Keep candidates whose validation log loss is no worse than global Davidson; keep those whose routing score is within one standard error of the best; then choose the simplest (Davidson &lt; logistic &lt; boosting &lt; forest; eng before eng_text). This chose <b>logistic regression with eng features</b>. Logistic + eng_text had the highest validation routing score, but it was within one standard error and more complex.</p>
+<p class="cap">Table 2. Validation log loss of the 12 candidate models (lower is better).</p>
 <table>
 <thead><tr><th>Validation log loss (7,522 rows)</th><th class="n">ids only</th><th class="n">+ 18 prompt features</th><th class="n">+ prompt text</th></tr></thead>
 <tbody>
@@ -76,6 +80,7 @@ Code: <a href="https://github.com/catou88/OptiRoute">github.com/catou88/OptiRout
 <tr><td>Random forest</td><td class="n">1.0504</td><td class="n">1.0494</td><td class="n">1.0606</td></tr>
 </tbody></table>
 <h3>Test-set prediction quality</h3>
+<p class="cap">Table 3. Prediction quality on the held-out test set against both baselines.</p>
 <table>
 <thead><tr><th>Predictor (7,487 test rows)</th><th class="n">Log loss</th><th class="n">Balanced acc.</th><th class="n">Calib. error (ECE)</th><th class="n">F1: A / B / tie</th><th class="n">Tie recall</th></tr></thead>
 <tbody>
@@ -88,6 +93,7 @@ Code: <a href="https://github.com/catou88/OptiRoute">github.com/catou88/OptiRout
 <h2>4. Decision analysis</h2>
 <h3>Policies and score</h3>
 <p>A policy picks one of the two chatbots in each test comparison. It scores 1 if that chatbot won the vote, 0.5 for a tie and 0 for a loss. Because the tie term is shared, the prompt-aware policy simply picks the model with the higher predicted P(win). All policies are scored on the same rows, and the gain over the baseline is the paired difference with a 95% <b>cluster bootstrap</b> interval (5,000 resamples of prompt groups). The prompt-aware gain was fixed in advance as the primary result. The test set was used once, protected by a hash receipt.</p>
+<p class="cap">Table 4. Routing policies on the test set; gain over the stronger-model baseline in points per 100 comparisons.</p>
 <table>
 <thead><tr><th>Policy (test, n = 7,487)</th><th class="n">Score / 100</th><th class="n">Picks the loser</th><th class="n">Switched vs. baseline</th><th class="n">Gain / 100 (95% CI)</th></tr></thead>
 <tbody>
@@ -100,6 +106,7 @@ Code: <a href="https://github.com/catou88/OptiRoute">github.com/catou88/OptiRout
 <p>A variant that switches only when confident (threshold tuned on validation) chose &tau; = 0 and makes the same picks. Simple prompt rules (length, task category) do <i>worse</i> than the baseline. The prompt-aware model changes the baseline&rsquo;s pick on 691 comparisons (9.2%), and on those rows its pick scores 0.501 against 0.499: the switches are coin flips. <b>The test has 80% power to detect a gain of 0.8 points per 100</b>, so we can rule out large gains but not small ones. Confirming a gain of about +0.5 would take roughly 2.5&times; more test votes (~19,000).</p>
 
 <h3>Sensitivity analysis</h3>
+<p class="cap">Table 5. Sensitivity analysis.</p>
 <table>
 <thead><tr><th>Assumption changed</th><th>Result</th><th>Changes the decision?</th></tr></thead>
 <tbody>
@@ -125,11 +132,12 @@ Code: <a href="https://github.com/catou88/OptiRoute">github.com/catou88/OptiRout
 <li>The ranking of all 63 models in the prototype extends pairwise results; it was not evaluated.</li></ul></div>
 </div>
 
-<h2>5. Fallback strategies <span class="tag">new since presentation</span></h2>
+<h2>5. Fallback strategies <span class="tag">(new since the presentation)</span></h2>
 <p>Our presentation evaluated a <b>one-shot</b> decision: pick one model and live with the answer. Real systems rarely work this way. If the first answer is unsatisfactory, the user can click &ldquo;regenerate&rdquo;, give a thumbs-down, or an automatic check can fail, and the system then <b>falls back</b> to another model. We evaluated three fallback strategies on the same stored test predictions, with no retraining (<code>extensions/fallback_numbers.py</code>).</p>
 <p><b>Modelling the fallback.</b> The data has one vote per prompt, so we use it as the stand-in for &ldquo;the user was not satisfied&rdquo;: the first answer is bad if it lost the vote. A share <i>r</i> of bad answers is <i>noticed</i>. A noticed bad answer triggers a second call to the other model, the user sees both answers and keeps the preferred one, so the request ends with the winner. A request then scores <i>u</i> + <i>r</i>&middot;1[loss] and costs <i>c</i>(first) + <i>r</i>&middot;1[loss]&middot;<i>c</i>(second). We vary <i>r</i> from 0.25 to 1 and the cost ratio from 2&times; to 10&times;.</p>
 
 <h3>(a) Does the router still matter when a fallback exists?</h3>
+<p class="cap">Table 6. Reactive fallback on all 7,487 test comparisons.</p>
 <table>
 <thead><tr><th>Bad answers noticed (<i>r</i>)</th><th class="n">Start with stronger model</th><th class="n">Start with router&rsquo;s pick</th><th class="n">Difference / 100 (95% CI)</th><th class="n">Second calls</th></tr></thead>
 <tbody>
@@ -143,7 +151,8 @@ Code: <a href="https://github.com/catou88/OptiRoute">github.com/catou88/OptiRout
 
 <h3>(b) Cost-aware cascade: start cheap, escalate on a bad answer</h3>
 <p>On the 2,253 test comparisons between a higher-tier model (GPT-4 and full Claude 1/2) and a lower-tier model, we compare <b>always paying for the higher tier</b> with fallback plans. At a 5&times; cost ratio:</p>
-<div class="two"><div><table>
+<div class="two"><div><p class="cap">Table 7. Cost-aware cascade on 2,253 cross-tier test comparisons.</p>
+<table>
 <thead><tr><th>Plan (cost ratio 5&times;)</th><th class="n"><i>r</i></th><th class="n">Score / 100</th><th class="n">Cost / request</th></tr></thead>
 <tbody>
 <tr><td>Always higher tier, no fallback</td><td class="n">&ndash;</td><td class="n">64.6</td><td class="n">5.00</td></tr>
@@ -162,16 +171,17 @@ Code: <a href="https://github.com/catou88/OptiRoute">github.com/catou88/OptiRout
 <h2>6. Prototype</h2>
 <p>The prototype is a public web dashboard (<a href="https://optiroute.cloud.run/">optiroute.cloud.run</a>; Starlette + JavaScript, deployed on Google Cloud Run from the repository&rsquo;s Dockerfile). It serves the saved model and stored predictions and does no retraining. Users can:</p>
 <ul>
-<li><b>Route a prompt:</b> type a prompt, see the predicted task category, a ranking of the supported models by average expected preference, the votes behind each, and <b>a fallback chain</b> (&ldquo;ask X first; if the answer is not good enough, ask Y, then Z&rdquo;) <span class="tag">new</span>.</li>
+<li><b>Route a prompt:</b> type a prompt, see the predicted task category, a ranking of the supported models by average expected preference, the votes behind each, and <b>a fallback chain</b> (&ldquo;ask X first; if the answer is not good enough, ask Y, then Z&rdquo;) <span class="tag">(new)</span>.</li>
 <li><b>Compare two models</b> head-to-head: predicted win/tie/loss probabilities next to the historical votes for that pair.</li>
 <li><b>Inspect the evidence:</b> data cleaning, model-choice table, policy results by split and category, calibration, power and equivalence tests, and comparison with published router studies.</li>
-<li><b>Change assumptions:</b> the value of a tie and the switching threshold (&ldquo;What if&rdquo;), cost ratio and margin (&ldquo;Cost&rdquo;), and, <span class="tag">new</span>, the share of bad answers noticed and the cost ratio in a <b>Fallback</b> section that redraws the cost&ndash;quality chart, the fallback tables and the extra baselines (Appendix D).</li>
+<li><b>Change assumptions:</b> the value of a tie and the switching threshold (&ldquo;What if&rdquo;), cost ratio and margin (&ldquo;Cost&rdquo;), and, <span class="tag">(new)</span>, the share of bad answers noticed and the cost ratio in a <b>Fallback</b> section that redraws the cost&ndash;quality chart, the fallback tables and the extra baselines (Appendix D).</li>
 </ul>
 
 <h2>7. Limitations and conclusion</h2>
 <p>Results apply to choosing between the two chatbots Arena showed, under Arena&rsquo;s prompt mix and 2023&ndash;24 model versions. Votes reflect preference, not correctness. Task categories come from keyword rules. The fallback analysis assumes the second answer is seen alongside the first and that a noticed failure equals a lost vote; real detection is imperfect and may be correlated with prompt type. A stronger prompt representation (e.g., a fine-tuned LLM as in P2L, trained on far more votes) might find the small gains our test cannot detect. <b>Conclusion:</b> with 50k votes and interpretable prompt features, a prompt-aware router does not beat always using the stronger model, while a fallback strategy is a much larger and more reliable lever on both quality and cost.</p>
 
 <h2>8. Changes since the presentation</h2>
+<p class="cap">Table 8. Presentation feedback and the changes made.</p>
 <table>
 <thead><tr><th>Feedback</th><th>Change</th></tr></thead>
 <tbody>
@@ -196,7 +206,7 @@ Code: <a href="https://github.com/catou88/OptiRoute">github.com/catou88/OptiRout
 
 <!-- ================= APPENDIX ================= -->
 <div class="pb"></div>
-<h1 style="font-size:15pt">Appendix</h1>
+<h1 style="font-size:17pt">Appendix</h1>
 
 <h2>A. Features, tuning grids and reproducibility</h2>
 <table>
