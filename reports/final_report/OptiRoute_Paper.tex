@@ -1,0 +1,522 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{array}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage[labelfont=bf,labelsep=colon,font=small]{caption}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage[colorlinks=true,linkcolor=black,citecolor=blue!60!black,urlcolor=blue!60!black]{hyperref}
+\usepackage{microtype}
+\graphicspath{{./}}
+\setlist{itemsep=1pt,topsep=3pt}
+\newcommand{\pts}{points per 100 comparisons}
+
+\title{\vspace{-1.5em}\textbf{Does the Prompt Pick the Better Chatbot?\\
+Prompt-Aware LLM Routing on Chatbot Arena Preference Data}}
+\author{Chen Chen Yeh, Anastasios Vemmos, Mia Li, Irene Yang, Catherine Zheng\\
+IEOR 242A, Team 18, Fall 2026\\[4pt]
+\small Code: \href{https://github.com/catou88/OptiRoute}{github.com/catou88/OptiRoute}\quad
+Prototype: \href{https://optiroute.cloud.run/}{optiroute.cloud.run}\\
+Data: \href{https://huggingface.co/datasets/lmarena-ai/arena-human-preference-55k}{lmarena-ai/arena-human-preference-55k}}
+\date{}
+
+\begin{document}
+\maketitle
+\vspace{-2.5em}
+
+\begin{abstract}
+Reading the prompt does not measurably help choose between two chatbots, but being able to fall back to the
+other chatbot helps a lot. We use 49,847 single-turn Chatbot Arena human votes between 63 chatbots to predict,
+from the prompt and the two chatbot names alone, whether people prefer chatbot A, chatbot B or neither. We
+compare four model families (prompt-aware Davidson, multinomial logistic regression, gradient boosting and random
+forest) with two baselines, and turn the predicted probabilities into routing policies. On 7,487 held-out
+comparisons, the selected prompt-aware router scores $+0.03$ \pts{} over always choosing the globally stronger
+chatbot (95\% CI $-0.52$ to $+0.59$). An equivalence test rules out gains or losses larger than 0.5 points
+($p = 0.048$). When a bad first answer can be noticed and the other chatbot asked, the score rises by about
+6 points for every 25\% of bad answers caught. Starting with the cheaper chatbot and escalating
+only on a noticed bad answer matches the quality of always paying for the higher tier once about 57\% of bad answers are
+noticed, at about half the cost.
+\end{abstract}
+
+\section{Problem and motivation}
+
+No single large language model (LLM) gives the preferred answer to every prompt. Teams that build AI assistants
+can often call several models and want to maximize the share of answers their users prefer. For each incoming
+prompt they must decide which model answers. This is a routing decision, and it has two features that make
+it a prediction problem rather than a rule of thumb.
+
+First, the decision is made before any answer exists. A router can use only the prompt and the identities
+of the candidate models; it cannot read the answers. Second, human preference is noisy. The same pair of chatbots
+wins and loses on similar prompts, so a router must act on probabilities, not on certainties.
+
+The natural baseline is the policy that most teams already use: always pick the model that is stronger
+overall. Published routers such as RouteLLM~\cite{ong2024} and Prompt-to-Leaderboard (P2L)~\cite{frick2025}
+report gains over this baseline, but they use far more data or large fine-tuned language models. We ask whether
+interpretable prompt features and 50,000 public votes are enough to beat the baseline by a measurable amount.
+After feedback on our presentation, we also ask how the answer changes when the system is not limited to one try
+and can fall back to the other model.
+
+\section{Data}
+
+We use the public Chatbot Arena human-preference release~\cite{chiang2024} at a pinned revision, verified by
+SHA-256. Each row is one prompt, two anonymous chatbots, their two answers and one human vote: A wins, B wins or
+tie. We never use the answers as inputs. Table~\ref{tab:cleaning} in Appendix~A lists each cleaning step.
+
+\paragraph{Cleaning.} The raw release has 57,477 rows, 64 chatbots and 1,273 of the 2,016 possible chatbot pairs
+(median 17 rows per pair). We keep the 49,938 single-turn rows, because a router decides on the first prompt. No row
+has an invalid label or the same chatbot on both sides. We then keep chatbots with at least 100 training votes and
+at least 5 training opponents. One chatbot (91 rows) fails this rule, which leaves $|M| = 63$ chatbots and
+$n = 49{,}847$ comparisons. Outcomes are balanced (A 34.7\%, B 34.0\%, tie 31.3\%), so position bias is small.
+
+\paragraph{Prompt groups and splits.} Many prompts repeat with small changes. If a near-copy of a test prompt
+appears in training, the test score is optimistic. We merge prompts whose character 4-gram TF-IDF cosine
+similarity is at least 0.8 into 39,708 prompt groups (cutoffs of 0.7 and 0.9 give 37,570 and 41,101). We
+split by group, 70/15/15 with seed 242, into 34,838 training, 7,522 validation and 7,487 test comparisons.
+Training rows also carry a grouped 3-fold label for cross-validation. Every uncertainty interval in this paper
+resamples prompt groups, not rows.
+
+\paragraph{Prompt features.} We build three nested input sets. Each contains the identities of chatbots A and B.
+ids has nothing else. eng adds 18 engineered prompt features: log length in characters, words and
+lines; mean word length; a code-fence flag; coding, math and writing keyword counts; list items; a question-mark
+flag; the shares of digits, non-ASCII characters and capital letters; and a one-hot task category (coding, math,
+writing, analysis, question or other) from keyword rules. eng\_text adds a 50-dimensional TF-IDF and
+truncated-SVD summary of the prompt text. Scalers and vocabularies are fit on training rows only.
+
+\section{Models}
+
+\paragraph{Notation.} Comparison $i$ has a prompt with feature vector $x_i \in \mathbb{R}^p$, chatbots
+$a_i, b_i \in M$ and an outcome $y_i \in \{A, B, T\}$, where $T$ is a tie. Every model outputs three
+probabilities $\hat p_i = (\hat p_i^A, \hat p_i^B, \hat p_i^T)$ that sum to 1. We fit models by minimizing the
+mean log loss $-\frac1n \sum_i \log \hat p_i^{y_i}$, plus a penalty where stated.
+
+\subsection{Baselines}
+
+Baseline 1 predicts the training outcome frequencies for every comparison. Baseline 2 is a
+global Davidson model~\cite{davidson1970}, a Bradley--Terry model with ties. Each chatbot $m$ has one
+strength $\alpha_m$, whatever the prompt, and with $d_i = \alpha_{a_i} - \alpha_{b_i}$,
+\begin{equation}
+\hat p_i \;=\; \operatorname{softmax}\!\left(\tfrac{d_i}{2},\; -\tfrac{d_i}{2},\; \gamma\right),
+\label{eq:davidson}
+\end{equation}
+where $\gamma$ sets how often ties occur. We fit $(\alpha, \gamma)$ with a ridge penalty $\lambda_\alpha \|\alpha\|^2$.
+The baseline policy always picks the chatbot with the larger $\alpha$.
+
+\subsection{Prompt-aware models}
+
+Prompt-aware Davidson keeps equation~\eqref{eq:davidson} but lets each chatbot's strength depend on the
+prompt: $d_i = (\alpha_{a_i} + \beta_{a_i}^\top x_i) - (\alpha_{b_i} + \beta_{b_i}^\top x_i)$, with penalty
+$\lambda_\alpha\|\alpha\|^2 + \lambda_\beta\|\beta\|^2$. Multinomial logistic regression uses the design
+$\phi_i = \bigl[e_{a_i},\, e_{b_i},\, x_i,\, 0.1\,(e_{a_i} - e_{b_i}) \otimes x_i\bigr]$, where $e_m$ is the one-hot
+vector of chatbot $m$; the last block is the chatbot $\times$ feature interaction. Gradient boosting
+(histogram GBM, chatbot IDs as categorical features) and a random forest use the same inputs.
+
+\paragraph{Symmetry and calibration.} Swapping A and B must swap $\hat p^A$ and $\hat p^B$. We train the three
+classifiers on both orders of every comparison and average the two predictions:
+$\hat p(a, b, x) = \tfrac12\bigl[f(a, b, x) + \sigma f(b, a, x)\bigr]$, where $\sigma$ swaps the A and B entries.
+We then fit one temperature $\tau_T$ per model on validation, $\hat p \propto f^{1/\tau_T}$.
+
+\paragraph{Tuning and selection.} Hyperparameters are tuned by grouped 3-fold cross-validation on training rows
+with log loss (grids in Appendix~A). The selection rule was fixed before we saw results: (1) keep candidates
+whose validation log loss is no worse than global Davidson; (2) keep those whose validation routing score is within
+one standard error of the best; (3) choose the simplest (Davidson $<$ logistic $<$ boosting $<$ forest; eng before
+eng\_text). The rule selects logistic regression with eng features ($C = 1$, $\tau_T = 1.16$; validation log
+loss 1.0429 against 1.0453 for global Davidson; Table~\ref{tab:candidates}). Logistic with eng\_text had the best
+validation routing score, but it was within one standard error and more complex.
+
+\section{Evaluation: from probabilities to a routing decision}
+
+\paragraph{Score.} A policy picks one of the two chatbots in each comparison. It scores $u_i = 1$ if that chatbot
+won the vote, $\tfrac12$ for a tie and $0$ for a loss. We report the mean score in points per 100 comparisons.
+Picking A has expected score $\hat p^A + \tfrac12\hat p^T$, and picking B has $\hat p^B + \tfrac12\hat p^T$.
+The tie term is shared, so the prompt-aware policy picks A when $\hat p^A > \hat p^B$. A
+threshold variant switches away from the baseline's pick only when the predicted advantage exceeds
+$\tau$, tuned on validation.
+
+\paragraph{Gain and uncertainty.} All policies are scored on the same test rows. The gain is the paired
+difference $\Delta = \frac{100}{n}\sum_i (u_i^{\pi} - u_i^{\text{base}})$. Its 95\% interval comes from a
+cluster bootstrap with 5,000 resamples of prompt groups. The prompt-aware gain was fixed in advance as the single
+primary result. The pipeline scores the test set once: a hash receipt of the selected model, data and code is
+written on the first test run, and later runs for a different model are refused.
+
+\paragraph{Power.} With standard error $\mathrm{SE}$, the smallest gain that a two-sided 5\% test detects with
+80\% power is $\mathrm{MDE} = (z_{0.975} + z_{0.80})\,\mathrm{SE} = 2.80\,\mathrm{SE}$. To say that the gain is
+negligible rather than merely undetected, we use two one-sided tests (TOST)~\cite{lakens2017} against
+margins of $\pm 0.25$ to $\pm 1$ point.
+
+\paragraph{Fallback model.} The data has one vote per prompt, so we treat a lost vote as the stand-in for ``the
+user was not satisfied.'' A share $r$ of bad first answers is noticed (a regenerate click, a thumbs-down or
+an automatic check). A noticed bad answer triggers a call to the other chatbot; the user sees both answers and
+keeps the preferred one, so the request ends with the winner. Ties are not escalated. A request then has expected
+score and cost
+\begin{equation}
+s_i = u_i + r\,\mathbf 1[\text{loss}_i], \qquad
+c_i = c(\text{first}_i) + r\,\mathbf 1[\text{loss}_i]\,c(\text{second}_i).
+\label{eq:fallback}
+\end{equation}
+We vary $r \in \{0.25, 0.5, 0.75, 1\}$. For cost, we call GPT-4 and full Claude (1, 2.0, 2.1) the higher
+tier, with cost $\rho \in \{2, 5, 10\}$ per call against 1 for every other chatbot. Nothing is retrained: all
+fallback results rescore the stored test predictions.
+
+\section{Results}
+
+\subsection{Knowing which chatbots are compared matters; the prompt adds little}
+
+\begin{table}[H]
+\centering\small
+\begin{tabular}{lccccc}
+\toprule
+Predictor (7,487 test rows) & Log loss & Balanced acc. & ECE & F1: A / B / tie & Tie recall \\
+\midrule
+Outcome frequencies (baseline 1) & 1.0978 & 0.333 & 0.003 & 0.52 / 0.00 / 0.00 & 0.00 \\
+Global Davidson (baseline 2)     & 1.0459 & 0.432 & 0.012 & 0.53 / 0.53 / 0.00 & 0.00 \\
+Logistic + eng (final)  & 1.0402 & 0.455 & 0.012 & 0.52 / 0.52 / 0.26 & 0.19 \\
+\bottomrule
+\end{tabular}
+\caption{Prediction quality on the held-out test set. A uniform guess has log loss $\ln 3 = 1.0986$.
+ECE is the expected calibration error.}
+\label{tab:fit}
+\end{table}
+
+Knowing which two chatbots are compared lowers test log loss by 0.052 (Table~\ref{tab:fit}). Adding the
+prompt lowers it by a further 0.006 (95\% CI 0.0025 to 0.0091). The improvement is real but small, and it comes
+mostly from ties: the final model recalls 19\% of ties, while global Davidson, with one tie setting for every
+prompt, never predicts a tie outright. A better tie forecast does not change which chatbot is picked, because the
+tie term is shared by both choices. The final model is well calibrated (ECE 0.012; Figure~\ref{fig:calibration} in
+Appendix~C), so its probabilities can be used directly as decision inputs. Human preference is noisy: even the best
+model reaches only 45.5\% balanced accuracy on the three-way outcome.
+
+\subsection{The prompt-aware router does not beat the stronger chatbot}
+
+\begin{table}[H]
+\centering\small
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{lcccc}
+\toprule
+Policy (7,487 test rows) & Score / 100 & Picks loser & Switched & Gain (95\% CI) \\
+\midrule
+Always chatbot A                      & 50.61 & 33.7\% & 49.8\% & $-9.55$ ($-10.90$ to $-8.22$) \\
+Always chatbot B                      & 49.39 & 34.9\% & 50.2\% & $-10.77$ ($-12.14$ to $-9.39$) \\
+Prompt-length rule (80 characters)    & 59.30 & 25.0\% & 14.9\% & $-0.85$ ($-1.62$ to $-0.12$) \\
+Best chatbot for the task category    & 58.92 & -- & 18.0\% & $-1.24$ ($-2.07$ to $-0.41$) \\
+Always the globally stronger chatbot  & 60.16 & 24.1\% & 0\% & -- \\
+Prompt-aware model (primary) & 60.18 & 24.1\% & 9.2\% & $+0.03$ ($-0.52$ to $+0.59$) \\
+\bottomrule
+\end{tabular}
+\caption{Routing policies on the test set. ``Switched'' is the share of comparisons where the policy picks a
+different chatbot from the baseline. Gains are in points per 100 comparisons against always picking the globally stronger chatbot.}
+\label{tab:policies}
+\end{table}
+
+The prompt-aware router scores 60.18 \pts, against 60.16 for the baseline (Table~\ref{tab:policies},
+Figure~\ref{fig:gain}). It changes the baseline's pick on 691 comparisons (9.2\%). On those rows it wins 230, ties
+233 and loses 228, a score of 0.501 against 0.499 (sign test $p = 0.96$): the switches are coin flips. The
+threshold variant chose $\tau = 0$ on validation and makes the same picks. Simple prompt rules do worse than
+the baseline, because they trade the strongest chatbot's broad advantage for a noisy per-category estimate.
+
+The test is large enough to rule out large effects but not small ones. The standard error of the gain is 0.28
+points, so the smallest gain detectable with 80\% power is 0.80 points. TOST rejects gains or losses larger than
+$\pm 0.5$ points ($p = 0.048$) and $\pm 1$ point ($p = 0.0003$), but not $\pm 0.25$ points ($p = 0.22$).
+Detecting a true gain of $+0.5$ points with 80\% power would take about 19,000 test comparisons, 2.5 times our
+test set; $+0.25$ points would take about 76,000.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{policy_gain.png}
+\caption{Test-set gain of each policy over always picking the globally stronger chatbot, with 95\%
+cluster-bootstrap intervals.}
+\label{fig:gain}
+\end{figure}
+
+\subsection{The null result holds under every check}
+
+\begin{table}[H]
+\centering\small
+\begin{tabular}{L{0.29\textwidth}L{0.47\textwidth}L{0.15\textwidth}}
+\toprule
+Assumption changed & Result & Changes the decision? \\
+\midrule
+Tie worth 0, 0.25, 0.5, 0.75 or 1 & Gain unchanged ($+0.03$): both policies score the same on a tie & No \\
+Training data 25 / 50 / 75 / 100\% (validation) & $+0.20$ / $+0.32$ / $+0.19$ / $+0.41$; every CI includes 0; no trend & No \\
+Chatbot coverage (100--499, 500--999, 1,000+ training votes) & $+0.43$ / $-0.20$ / $+0.17$; every CI includes 0 & No \\
+Task category (six categories) & $-1.08$ to $+0.60$; every CI includes 0 (descriptive) & No \\
+Out-of-fold training estimate (34,581 rows) & $+0.51$ ($+0.22$ to $+0.79$): small, slightly optimistic, consistent with test & Small gain possible \\
+Cost-aware routing (higher tier costs 2, 5 or 10 times more) & Saves 1.4 / 11.7 / 32.1\% of spend for $+0.09$ / $-0.67$ / $-4.39$ points; global strength makes a similar trade & Trade-off, not a prompt advantage \\
+\bottomrule
+\end{tabular}
+\caption{Sensitivity analysis. Gains are in \pts{} over the stronger-chatbot baseline.}
+\label{tab:sensitivity}
+\end{table}
+
+No check reverses the finding (Table~\ref{tab:sensitivity}). The value of a tie cannot matter, because both
+policies get the same score on a tied comparison. More training data does not produce a trend. The one positive
+signal is the out-of-fold estimate on training rows, $+0.51$ points. It is more precise than the test but slightly
+optimistic, because the same folds chose the settings; the test interval includes it. A small true gain of this
+size is possible, and our test cannot confirm or rule it out.
+
+\subsection{A fallback matters far more than the first pick}
+
+\begin{table}[H]
+\centering\small
+\begin{tabular}{lcccc}
+\toprule
+Noticed ($r$) & Stronger first & Router's pick first & Difference (95\% CI) & Second calls \\
+\midrule
+0 (one shot)   & 60.16 & 60.18 & $+0.03$ ($-0.52$ to $+0.59$) & 0\% \\
+25\%           & 66.19 & 66.21 & $+0.02$ ($-0.39$ to $+0.44$) & 6.0\% \\
+50\%           & 72.22 & 72.23 & $+0.01$ ($-0.26$ to $+0.30$) & 12.1\% \\
+75\%           & 78.25 & 78.26 & $+0.01$ ($-0.13$ to $+0.15$) & 18.1\% \\
+100\%          & 84.28 & 84.28 & $0.00$ & 24.1\% \\
+\bottomrule
+\end{tabular}
+\caption{Reactive fallback on all 7,487 test comparisons. Scores and differences are per 100 requests; $r$ is the share of bad answers noticed.}
+\label{tab:reactive}
+\end{table}
+
+A fallback lifts the score by about 6 points for every 25\% of bad answers it catches (Table~\ref{tab:reactive}),
+more than 200 times the gain of the prompt-aware router. It also shrinks the value of a clever first pick toward
+zero: a wrong first pick is repaired at the cost of one extra call. By equation~\eqref{eq:fallback}, the
+extra-call rate is $r$ times the first pick's loss rate, which is 24.1\% for both first picks.
+
+\subsection{Start cheap, escalate on a bad answer}
+
+\begin{table}[H]
+\centering\small
+\begin{tabular}{lcccc}
+\toprule
+Plan (cost ratio $\rho = 5$) & $r$ & Score / 100 & Cost / request & Calls / request \\
+\midrule
+Always higher tier, no fallback             & --   & 64.6 & 5.00 & 1.00 \\
+Lower tier first, escalate on a bad answer  & 0.50 & 61.1 & 2.28 & 1.26 \\
+                                            & 0.75 & 73.9 & 2.93 & 1.39 \\
+                                            & 1.00 & 86.8 & 3.57 & 1.51 \\
+Router's pick first, fall back to the other & 0.50 & 75.7 & 4.80 & 1.11 \\
+Stronger chatbot first, fall back           & 0.50 & 75.8 & 4.93 & 1.11 \\
+\bottomrule
+\end{tabular}
+\caption{Cost-aware cascade on the 2,253 test comparisons between a higher-tier and a lower-tier chatbot.}
+\label{tab:cascade}
+\end{table}
+
+When one chatbot costs more, the question becomes which one to call first. Always calling the higher tier scores
+64.6 at a cost of 5.00 per request (Table~\ref{tab:cascade}). Starting with the lower tier and escalating on a
+noticed bad answer scores $s_L + r\,\ell_L$, where $s_L = 35.4$ is the lower tier's one-shot score and
+$\ell_L = 51.4\%$ its loss rate. It therefore matches the higher tier once
+\begin{equation}
+r^\star = \frac{s_H - s_L}{\ell_L} = \frac{64.6 - 35.4}{51.4} \approx 0.57,
+\end{equation}
+where it costs about 51\% less. At $r = 0.75$ the cascade scores $+9.3$ points more than always paying for the
+higher tier (95\% CI $+7.1$ to $+11.5$) at 41\% lower cost ($-2.07$ units, CI $-2.17$ to $-1.98$). Starting
+with the router's pick or the stronger chatbot gives higher scores but saves almost nothing, and the two are within
+0.2 points of each other at every setting. Figure~\ref{fig:fallback} shows the trade-off; Appendix~B gives every
+cost ratio.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.72\textwidth]{fallback.png}
+\caption{Score against expected cost per request on cross-tier test comparisons (costs 1 and 5). Each point is a
+detection rate $r = 0.25, 0.5, 0.75, 1$.}
+\label{fig:fallback}
+\end{figure}
+
+\subsection{Asking both chatbots when unsure does not need the prompt}
+
+A third plan sends the least certain prompts to both chatbots and keeps the preferred answer. With a budget of
+10\% of prompts (1.10 calls per request), it scores 63.38 when the prompt-aware model chooses which prompts are
+uncertain, against 63.02 with the global model's confidence ($+0.36$, CI $-0.17$ to $+0.86$): not significant.
+
+\section{Discussion and next steps}
+
+\paragraph{Recommendation.} Deploy the globally stronger chatbot as the default first choice. With 50,000 votes
+and interpretable features, the prompt-aware router does not earn its complexity as a one-shot selector. Invest
+instead in a fallback: a regenerate button or an automatic quality check that sends a bad answer to the second
+chatbot. If the cheaper chatbot is the default, a cascade pays off once the system catches at least about 57\% of
+bad answers. Because $r$ and the costs are assumptions here, set the detection threshold and the cost margin on
+validation data and confirm them with an A/B test on live traffic before rollout.
+
+\paragraph{Prototype.} The public web dashboard (Starlette and JavaScript, deployed on Google Cloud Run from the
+repository's Dockerfile) serves the saved model and stored predictions and does no retraining. Users can route a
+prompt and see a ranking of chatbots with a fallback chain (``ask X first; if the answer is not good enough, ask Y,
+then Z''); compare two chatbots head to head against their historical votes; inspect the cleaning steps, model
+choice, calibration, power and equivalence tests; and change assumptions (tie value, switching threshold, cost
+ratio, share of bad answers noticed) to redraw the charts (Appendix~D).
+
+\paragraph{Limitations.} (1) Preference is not correctness. Arena voters are self-selected, and style
+may sway votes. (2) Scope. Results apply to the pairs that Arena showed, under its prompt mix and 2023--24
+model versions. The prototype's ranking of all 63 chatbots extends pairwise results and was not evaluated.
+(3) Features. Task categories come from keyword rules, and looser paraphrases can still cross splits.
+(4) Fallback. We assume the second answer is seen next to the first and that a noticed failure equals a
+lost vote. Real detection is imperfect and may depend on the type of prompt. (5) Power. Gains below about
+0.5 points cannot be confirmed or ruled out with 7,487 test comparisons.
+
+\paragraph{Next steps.} A stronger prompt representation, such as a fine-tuned language model as in
+P2L~\cite{frick2025} trained on far more votes, might find the small gain our test cannot detect; a test set of
+about 19,000 comparisons would be needed to confirm a gain of 0.5 points. The fallback results point to a larger
+lever: measure the real detection rate $r$ of regenerate clicks and automatic checks, and learn when to
+escalate, following cascade designs such as FrugalGPT~\cite{chen2023} and the router benchmarks of
+RouterBench~\cite{hu2024}.
+
+\paragraph{AI use statement.}
+
+We used Claude (Anthropic), mainly through Claude Code, as a coding and writing assistant. It helped write and
+review the pipeline code, tests and website, run the analyses (including the fallback analysis), and draft and edit
+this report. Team members framed the problem, chose the design, the evaluation protocol and the model-selection
+rule, checked every reported number against the repository outputs, and take responsibility for the content.
+
+\begin{thebibliography}{9}\small
+\bibitem{chen2023} L.~Chen, M.~Zaharia, and J.~Zou. FrugalGPT: How to use large language models while reducing
+cost and improving performance. arXiv:2305.05176, 2023.
+\bibitem{chiang2024} W.-L.~Chiang et al. Chatbot Arena: An open platform for evaluating LLMs by human preference.
+In ICML, 2024.
+\bibitem{davidson1970} R.~R.~Davidson. On extending the Bradley--Terry model to accommodate ties in paired
+comparison experiments. Journal of the American Statistical Association, 65(329):317--328, 1970.
+\bibitem{frick2025} E.~Frick et al. Prompt-to-Leaderboard. arXiv:2502.14855, 2025.
+\bibitem{hu2024} Q.~J.~Hu et al. RouterBench: A benchmark for multi-LLM routing systems. arXiv:2403.12031, 2024.
+\bibitem{lakens2017} D.~Lakens. Equivalence tests: A practical primer for t tests, correlations, and
+meta-analyses. Social Psychological and Personality Science, 8(4):355--362, 2017.
+\bibitem{ong2024} I.~Ong et al. RouteLLM: Learning to route LLMs with preference data. arXiv:2406.18665, 2024.
+\end{thebibliography}
+
+\newpage
+\appendix
+\renewcommand{\thetable}{A\arabic{table}}
+\renewcommand{\thefigure}{A\arabic{figure}}
+\setcounter{table}{0}\setcounter{figure}{0}
+\section*{Appendix}
+
+\subsection*{A. Data, models, tuning grids and code}
+
+\begin{table}[H]
+\centering\small
+\begin{tabular}{lrL{0.46\textwidth}}
+\toprule
+Step & Rows & Notes \\
+\midrule
+Raw release & 57,477 & 64 chatbots; 1,273 of 2,016 possible pairs observed (median 17 rows per pair) \\
+Single-turn prompts kept & 49,938 & 7,539 multi-turn rows dropped; 0 invalid labels, 0 self-pairs \\
+Eligible chatbots only & 49,847 & $\ge$100 training votes and $\ge$5 opponents; one chatbot (91 rows) excluded \\
+Prompt groups & 39,708 & Character 4-gram TF-IDF cosine $\ge 0.8$; cutoffs 0.7 / 0.9 give 37,570 / 41,101 \\
+Train / validation / test & 34,838 / 7,522 / 7,487 & Split 70/15/15 by prompt group, seed 242 \\
+\bottomrule
+\end{tabular}
+\caption{Data cleaning and prompt grouping.}
+\label{tab:cleaning}
+\end{table}
+
+\begin{table}[H]
+\centering\small
+\begin{tabular}{lccc}
+\toprule
+Validation log loss (7,522 rows) & ids only & + 18 prompt features & + prompt text \\
+\midrule
+Davidson          & 1.0453 (baseline) & 1.0434 & 1.0433 \\
+Logistic regression & 1.0458 & 1.0429 (selected) & 1.0374 \\
+Gradient boosting & 1.0445 & 1.0400 & 1.0368 \\
+Random forest     & 1.0504 & 1.0494 & 1.0606 \\
+\bottomrule
+\end{tabular}
+\caption{Validation log loss of the 12 candidate models (lower is better).}
+\label{tab:candidates}
+\end{table}
+
+\begin{table}[H]
+\centering\small
+\begin{tabular}{lL{0.72\textwidth}}
+\toprule
+Family & Grid (grouped 3-fold CV on training rows, log loss) \\
+\midrule
+Davidson & $\lambda_\alpha \in \{10^{-6}, 10^{-5}, 10^{-4}, 10^{-3}\}$ on ids; then $\lambda_\beta \in \{0.001, 0.003, 0.01, 0.03, 0.1, 0.3\}$ \\
+Logistic & $C \in \{0.01, 0.1, 1, 10\}$ (selected $C = 1$) \\
+Boosting & 4 settings of learning rate, iterations, depth or leaf count, and minimum leaf size \\
+Random forest & 200 trees; maximum depth $\{8, 16, \text{none}\} \times$ minimum leaf $\{5, 20\}$; 400 trees on the best setting \\
+\bottomrule
+\end{tabular}
+\caption{Tuning grids.}
+\end{table}
+
+\paragraph{Code and reproducibility.}
+
+The code is written in Python with NumPy, pandas, SciPy and scikit-learn. \texttt{uv sync}, then
+\texttt{uv run optiroute all} downloads the pinned data, tunes, selects, tests once and writes \texttt{reports/}
+(about 30 minutes). \texttt{uv run python extensions/fallback\_numbers.py} writes the fallback results (about
+1 minute). \texttt{uv run uvicorn --app-dir app server:app} starts the website, and \texttt{uv run pytest} runs the
+unit tests. All code is at \url{https://github.com/catou88/OptiRoute}.
+
+
+\subsection*{B. Fallback cascade at every cost ratio}
+
+\begin{table}[H]
+\centering\small
+\begin{tabular}{llcccc}
+\toprule
+Cost ratio & Plan & $r = 0.25$ & $r = 0.5$ & $r = 0.75$ & $r = 1$ \\
+\midrule
+$2\times$  & Always higher tier & \multicolumn{4}{c}{64.6 / 2.00 at every $r$} \\
+           & Lower first, escalate & 48.2 / 1.26 & 61.1 / 1.51 & 73.9 / 1.77 & 86.8 / 2.03 \\
+           & Router's pick first, fall back & 70.2 / 1.97 & 75.7 / 2.03 & 81.2 / 2.10 & 86.8 / 2.16 \\
+\midrule
+$5\times$  & Always higher tier & \multicolumn{4}{c}{64.6 / 5.00} \\
+           & Lower first, escalate & 48.2 / 1.64 & 61.1 / 2.28 & 73.9 / 2.93 & 86.8 / 3.57 \\
+           & Router's pick first, fall back & 70.2 / 4.71 & 75.7 / 4.80 & 81.2 / 4.89 & 86.8 / 4.98 \\
+\midrule
+$10\times$ & Always higher tier & \multicolumn{4}{c}{64.6 / 10.00} \\
+           & Lower first, escalate & 48.2 / 2.28 & 61.1 / 3.57 & 73.9 / 4.85 & 86.8 / 6.14 \\
+           & Router's pick first, fall back & 70.2 / 9.27 & 75.7 / 9.40 & 81.2 / 9.54 & 86.8 / 9.67 \\
+\bottomrule
+\end{tabular}
+\caption{Score per 100 / expected cost per request on 2,253 cross-tier test comparisons. Starting with the
+stronger chatbot scores within 0.2 points of starting with the router's pick at every setting. Full table with
+intervals: \texttt{reports/fallback.csv}.}
+\end{table}
+
+\subsection*{C. Calibration}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{calibration.png}
+\caption{Calibration of the final model and global Davidson on test data (bins with at least 30 comparisons).
+Points near the diagonal mean the predicted probabilities can be trusted.}
+\label{fig:calibration}
+\end{figure}
+
+\subsection*{D. Prototype}
+
+\begin{figure}[H]
+\centering
+\begin{minipage}[t]{0.3\textwidth}\vspace{0pt}\centering
+\includegraphics[width=\linewidth]{dashboard_answer.png}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.66\textwidth}\vspace{0pt}\centering
+\includegraphics[width=0.6\linewidth]{dashboard_fallback.png}
+\end{minipage}
+\caption{Left: routing answer for a coding prompt, with a fallback chain. Right: the Fallback section, with
+sliders for the share of bad answers noticed and the cost ratio; the chart and tables update live.}
+\end{figure}
+
+\subsection*{E. Changes since the presentation}
+
+\begin{table}[H]
+\centering\small
+\begin{tabular}{L{0.32\textwidth}L{0.62\textwidth}}
+\toprule
+Feedback & Change \\
+\midrule
+Decision analysis: ``One shot try one of the two models \ldots{} a more realistic thing would have some kind of
+fallback strategy.'' & Sections 5.4--5.6: reactive fallback at four detection rates, a cost-aware cascade at three
+cost ratios and an ask-both policy, all with paired cluster-bootstrap intervals; a break-even detection rate; an
+updated recommendation. \\
+Prototype: ``dashboard can use more work.'' & New interactive Fallback section (two sliders, a cost--quality chart,
+three tables); a fallback chain in every routing answer; extra baselines shown on the site. \\
+Predictive analysis ($-0.25$) & Per-outcome F1 and tie recall against both baselines, calibration, and the
+baselines from our proposal (always A, always B, prompt-length rule). \\
+\bottomrule
+\end{tabular}
+\caption{Presentation feedback and the changes made.}
+\end{table}
+
+\end{document}
