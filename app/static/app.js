@@ -248,6 +248,7 @@ function showRank(result) {
   $("answer").innerHTML = `<h3>Model estimate (hypothetical)</h3>
     <ol>${ranking.slice(0, 5).map((r) => `<li><span>${r.model}</span> ${percent(r.score, 1)}</li>`).join("")}</ol>
     <p>By average expected preference.${same}</p>
+    <p class="chain">Fallback plan: ask <b>${ranking[0].model}</b> first. If the answer is not good enough, ask <b>${ranking[1]?.model ?? "the next model"}</b>${ranking[2] ? `, then <b>${ranking[2].model}</b>` : ""}. <a href="#fallback">What does a fallback buy?</a></p>
     <p class="changed"><i></i>Reading the prompt changes the pick in ${number(n_changed)} of ${number(pairs.length)} pairings. <a href="#verdict">Does that help?</a></p>`;
 
   $("ranking-note").textContent = `This ranking of ${ranking.length} models is an extrapolation. The project only tested `
@@ -576,6 +577,58 @@ function showExtras(x) {
     + "The global-strength policy makes a similar trade, so this does not show an advantage from reading the prompt.";
 }
 
+// ---------- Fallback (extensions/fallback_numbers.py) ----------
+
+const PLAN_STYLE = {
+  "Always higher tier, no fallback": "steel",
+  "Lower tier first, escalate on a detected loss": "blue",
+  "Global-strength pick, fall back to the other": "steel dashed",
+  "Prompt-aware pick, fall back to the other": "gold",
+};
+
+function showFallback(x, detect, ratio) {
+  if (!x) return;
+  const plans = x.cascade.filter((r) => r.ratio === ratio && r.detect === detect && !r.plan.includes(" minus "));
+  const base = plans.find((r) => r.plan.startsWith("Always"));
+  const cheap = plans.find((r) => r.plan.startsWith("Lower"));
+  const saving = 1 - cheap.cost / base.cost, diff = cheap.score - base.score;
+  $("fallback-finding").textContent = `Starting with the cheaper chatbot and escalating only when the answer is noticed as bad costs ${percent(saving)} less than always paying for the higher tier, `
+    + `and scores ${Math.abs(100 * diff).toFixed(1)} points per 100 ${diff >= 0 ? "more" : "less"}.`;
+  $("fallback-title").textContent = `${number(x.n_cross)} test comparisons between a higher-tier and a lower-tier chatbot (costs 1 and ${ratio})`;
+
+  const all = x.cascade.filter((r) => r.ratio === ratio && !r.plan.includes(" minus "));
+  const f = frame({ lo: 1, hi: ratio + 0.5, ticks: Array.from({ length: ratio }, (_, i) => i + 1), format: String, title: "Expected cost per request (assumed units)" },
+    { lo: 0.45, hi: 0.9, ticks: [0.5, 0.6, 0.7, 0.8, 0.9], format: (t) => Math.round(100 * t), title: "Score per 100 requests" },
+    narrow() ? 360 : 520, narrow() ? 320 : 300);
+  const lines = Object.entries(PLAN_STYLE).map(([plan, cls]) => {
+    const pts = all.filter((r) => r.plan === plan).sort((a, b) => a.detect - b.detect);
+    const d = pts.map((p, i) => `${i ? "L" : "M"}${f.px(p.cost).toFixed(1)} ${f.py(p.score).toFixed(1)}`).join("");
+    const dots = pts.map((p) => `<circle class="point ${cls}${p.detect === detect ? " on" : ""}" cx="${f.px(p.cost)}" cy="${f.py(p.score)}" r="${p.detect === detect ? 6 : 3.5}"
+      data-tip="${plan}<br>Notices ${percent(p.detect)} of bad answers<br>Cost ${p.cost.toFixed(2)}, score ${(100 * p.score).toFixed(1)}"/>`).join("");
+    return `<path class="curve ${cls}" d="${d}"/>${dots}`;
+  }).join("");
+  $("fallback-plot").innerHTML = `<svg viewBox="0 0 ${f.width} ${f.height}" role="img" aria-label="Score against cost for four fallback plans">${f.axes}${lines}</svg>`;
+  $("fallback-table").innerHTML = `<thead><tr><th scope="col">Plan</th><th scope="col" class="num">Score per 100</th><th scope="col" class="num">Cost per request</th><th scope="col" class="num">Calls per request</th></tr></thead><tbody>${
+    plans.map((r) => `<tr class="${r.plan.startsWith("Lower") ? "chosen" : ""}"><th scope="row"><span class="key ${PLAN_STYLE[r.plan]}"></span> ${r.plan}</th><td class="num">${(100 * r.score).toFixed(1)}</td>
+      <td class="num">${r.cost.toFixed(2)}</td><td class="num">${r.calls.toFixed(2)}</td></tr>`).join("")}</tbody>`;
+
+  $("fallback-reactive").innerHTML = `<thead><tr><th scope="col">Bad answers noticed</th><th scope="col" class="num">Start with the stronger chatbot</th><th scope="col" class="num">Start with the router's pick</th><th scope="col" class="num">Difference (95% range)</th><th scope="col" class="num">Second calls</th></tr></thead><tbody>${
+    x.detect.map((d) => {
+      const g = x.reactive.find((r) => r.detect === d && r.first_choice === "global");
+      const p = x.reactive.find((r) => r.detect === d && r.first_choice === "prompt");
+      const m = x.reactive.find((r) => r.detect === d && r.first_choice === "prompt minus global");
+      return `<tr class="${d === detect ? "chosen" : ""}"><th scope="row">${percent(d)}</th><td class="num">${(100 * g.score).toFixed(2)}</td><td class="num">${(100 * p.score).toFixed(2)}</td>
+        <td class="num">${points(m.score)} <small>${points(m.score_lo)} to ${points(m.score_hi)}</small></td><td class="num">${percent(g.fallback_rate, 1)}</td></tr>`;
+    }).join("")}</tbody>`;
+
+  $("baselines-extra").innerHTML = `<thead><tr><th scope="col">Policy</th><th scope="col" class="num">Score per 100</th><th scope="col" class="num">Picks the loser</th><th scope="col" class="num">Gain over the baseline (95% range)</th></tr></thead><tbody>${
+    x.baselines.map((r) => `<tr class="${r.policy.includes("main") ? "chosen" : ""}"><th scope="row">${r.policy}</th><td class="num">${(100 * r.score).toFixed(2)}</td><td class="num">${percent(r.loss_rate, 1)}</td>
+      <td class="num">${r.policy.includes("baseline") ? "–" : `${r.gain >= 0 ? "+" : "−"}${Math.abs(r.gain).toFixed(2)} <small>${r.lo.toFixed(2)} to ${r.hi.toFixed(2)}</small>`}</td></tr>`).join("")}</tbody>`;
+  $("fallback-note").textContent = `All ${number(x.n_test)} test comparisons for the last two tables. A fallback recovers most of a wrong first pick, so the first pick matters less: `
+    + "the router and the stronger chatbot stay within a fraction of a point of each other at every detection rate. The costs, the detection rate and the second answer's quality are assumptions; "
+    + "the data has one vote per prompt, so this is an offline scenario, not a measured deployment.";
+}
+
 // ---------- Start ----------
 
 async function start() {
@@ -636,6 +689,16 @@ async function start() {
   latest(() => call("analytics"), showAnalytics, $("analytics-error"))();
   latest(() => call("evaluation"), showEvaluation, $("method-error"))();
   latest(() => call("extras"), showExtras, $("extras-error"))();
+  const DETECT = [0.25, 0.5, 0.75, 1], RATIOS = [2, 5, 10];
+  const detect = $("detect"), ratio = $("ratio");
+  let fallbackData = null;
+  const drawFallback = () => {
+    $("detect-value").textContent = percent(DETECT[detect.value]);
+    $("ratio-value").textContent = `${RATIOS[ratio.value]}×`;
+    showFallback(fallbackData, DETECT[detect.value], RATIOS[ratio.value]);
+  };
+  for (const slider of [detect, ratio]) slider.addEventListener("input", drawFallback);
+  latest(() => call("fallback"), (x) => { fallbackData = x; drawFallback(); }, $("fallback-error"))();
   const split = splitSwitch($("split"), splits, splits[0], () => results());
   const results = latest(() => call("results", { split: split() }), (r) => {
     if (split() === splits[0]) showVerdict(split(), r);

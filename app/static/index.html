@@ -17,7 +17,7 @@
 <header class="top" id="top">
   <a class="brand" href="#start" aria-label="OptiRoute"><img src="brand/optiroute.svg" alt="" width="24" height="24"><span>OptiRoute</span></a>
   <nav aria-label="Sections">
-    <a href="#demo">Demo</a><a href="#method">Method</a><a href="#models" class="wide-only">Models</a><a href="#evaluations">Results</a><a href="#fit" class="wide-only">Fit</a><a href="#research">Research</a><a href="#whatif" class="wide-only">What if</a><a href="#cost" class="wide-only">Cost</a></nav>
+    <a href="#demo">Demo</a><a href="#method">Method</a><a href="#models" class="wide-only">Models</a><a href="#evaluations">Results</a><a href="#fit" class="wide-only">Fit</a><a href="#research">Research</a><a href="#whatif" class="wide-only">What if</a><a href="#cost" class="wide-only">Cost</a><a href="#fallback">Fallback</a></nav>
 </header>
 
 <main>
@@ -378,6 +378,30 @@
         <div class="scroll"><table id="cost-ratios" class="metrics"></table></div>
         <p class="note" id="cost-note"></p>
       </div>
+    </div>
+  </section>
+
+  <section id="fallback" class="whatif fallback">
+    <div class="controls">
+      <h2>What if the first answer is not good enough?</h2>
+      <p>A real system does not get one try. If the user is unhappy with the first chatbot&rsquo;s answer, it can ask the other one. Nothing is retrained: the stored test predictions are scored again.</p>
+      <label>Share of bad answers the system notices <output id="detect-value"></output>
+        <input id="detect" type="range" min="0" max="3" step="1" value="1"></label>
+      <label>Cost of a higher-tier answer (lower tier = 1) <output id="ratio-value"></output>
+        <input id="ratio" type="range" min="0" max="2" step="1" value="1"></label>
+      <p class="note">&ldquo;Noticed&rdquo; stands for a regenerate click, a thumbs-down or an automatic check. In the data, a bad answer is one that lost the vote. Then the second answer is shown and the user keeps the better one.</p>
+    </div>
+    <div class="outcome">
+      <p id="fallback-error" class="error" role="alert" hidden></p>
+      <p class="finding" id="fallback-finding"></p>
+      <h3 id="fallback-title"></h3>
+      <div id="fallback-plot" class="chart"></div>
+      <div class="scroll"><table id="fallback-table" class="metrics"></table></div>
+      <h3>Every comparison: start with the router or with the stronger chatbot?</h3>
+      <div class="scroll"><table id="fallback-reactive" class="metrics"></table></div>
+      <h3>Other simple baselines from our proposal</h3>
+      <div class="scroll"><table id="baselines-extra" class="metrics"></table></div>
+      <p class="note" id="fallback-note"></p>
     </div>
   </section>
 

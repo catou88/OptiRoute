@@ -266,6 +266,16 @@ def extras():
     return json.loads(EXTRAS.read_text())
 
 
+FALLBACK = Path(__file__).resolve().parent.parent / "extensions" / "fallback_numbers.json"
+
+
+def fallback():
+    """Fallback plans and the extra baselines from extensions/fallback_numbers.py."""
+    if not FALLBACK.exists():
+        raise ValueError("These numbers are missing. Create them with: uv run python extensions/fallback_numbers.py")
+    return json.loads(FALLBACK.read_text())
+
+
 def records(table):
     """Rows as plain dicts. Missing numbers become null, which JSON allows and NaN does not."""
     return table.astype(object).where(table.notna(), None).to_dict("records")
@@ -312,7 +322,7 @@ class Page(StaticFiles):
 
 
 app = Starlette(
-    routes=[*[Route(f"/api/{f.__name__}", api(f)) for f in (setup, analytics, evaluation, extras)],
+    routes=[*[Route(f"/api/{f.__name__}", api(f)) for f in (setup, analytics, evaluation, extras, fallback)],
             *[Route(f"/api/{f.__name__}", api(f), methods=["POST"]) for f in (rank, compare, results, sensitivity)],
             Mount("/", Page(directory=Path(__file__).parent / "static", html=True))],
     middleware=[Middleware(GZipMiddleware)], max_body_size=200_000)
