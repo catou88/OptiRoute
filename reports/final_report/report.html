@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>OptiRoute: Final Report (IEOR 242A, Team 18)</title>
+<style>
+  @page { size: letter; margin: 0.7in 0.75in 0.75in; }
+  body { font-family: "Charter", "Georgia", serif; font-size: 10.4pt; line-height: 1.38; color: #1a1a1a; margin: 0; }
+  h1 { font-family: "Helvetica Neue", Arial, sans-serif; font-size: 19pt; margin: 0 0 2px; letter-spacing: -.01em; }
+  h2 { font-family: "Helvetica Neue", Arial, sans-serif; font-size: 12.2pt; margin: 14px 0 4px; color: #0d2a4d; border-bottom: 1px solid #c9d3e3; padding-bottom: 2px; }
+  h3 { font-family: "Helvetica Neue", Arial, sans-serif; font-size: 10.6pt; margin: 9px 0 3px; color: #0d2a4d; }
+  p { margin: 4px 0 6px; text-align: justify; hyphens: auto; }
+  .sub { font-family: "Helvetica Neue", Arial, sans-serif; font-size: 10.5pt; color: #444; margin: 0 0 2px; }
+  .meta { font-family: "Helvetica Neue", Arial, sans-serif; font-size: 9pt; color: #444; margin: 2px 0 10px; }
+  .meta a { color: #1d4f91; }
+  .abstract { background: #f2f5fa; border-left: 3px solid #1d4f91; padding: 7px 10px; margin: 8px 0 10px; }
+  table { border-collapse: collapse; width: 100%; margin: 5px 0 4px; font-family: "Helvetica Neue", Arial, sans-serif; font-size: 8.4pt; }
+  th, td { padding: 2.5px 5px; border-bottom: 1px solid #dde3ec; text-align: left; vertical-align: top; }
+  thead th { border-bottom: 1.4px solid #0d2a4d; font-weight: 600; }
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  tr.hl td, tr.hl th { background: #fff4d6; }
+  .cap { font-family: "Helvetica Neue", Arial, sans-serif; font-size: 8.2pt; color: #555; margin: 1px 0 8px; text-align: left; }
+  figure { margin: 6px 0 6px; text-align: center; break-inside: avoid; }
+  figure img { max-width: 100%; }
+  ul { margin: 3px 0 6px; padding-left: 18px; } li { margin: 1.5px 0; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .box { border: 1px solid #c9d3e3; padding: 6px 9px; margin: 6px 0; break-inside: avoid; }
+  .pb { break-before: page; }
+  h2, h3 { break-after: avoid; } table, .abstract { break-inside: avoid; }
+  .small { font-size: 9pt; }
+  .tag { font-family: "Helvetica Neue", Arial, sans-serif; font-size: 7.6pt; font-weight: 600; color: #fff; background: #1d4f91; padding: 0 4px; border-radius: 2px; }
+  a { color: #1d4f91; text-decoration: none; }
+  .refs p { text-align: left; font-size: 8.8pt; margin: 2px 0; padding-left: 14px; text-indent: -14px; }
+  code { font-size: 8.8pt; }
+</style>
+</head>
+<body>
+
+<h1>OptiRoute: Does Reading the Prompt Help Choose the Better Chatbot?</h1>
+<p class="sub">IEOR 242A Final Project Report &middot; Team 18 &middot; Fall 2026</p>
+<p class="meta">Chen Chen Yeh, Anastasios Vemmos, Mia Li, Irene Yang, Catherine Zheng<br>
+Code: <a href="https://github.com/catou88/OptiRoute">github.com/catou88/OptiRoute</a> &middot; Prototype: <a href="https://optiroute.cloud.run/">optiroute.cloud.run</a> &middot; Data: <a href="https://huggingface.co/datasets/lmarena-ai/arena-human-preference-55k">lmarena-ai/arena-human-preference-55k</a></p>
+
+<div class="abstract">
+<p><b>Summary.</b> A team that deploys an AI assistant with access to several large language models (LLMs) must decide, before any answer exists, which model should answer each prompt. We used 49,847 Chatbot Arena human votes to predict, from the prompt and the two candidate models alone, whether users prefer model A, model B or neither. We compared four model families (Davidson/Bradley&ndash;Terry, multinomial logistic regression, gradient boosting, random forest) against two baselines, and turned the predictions into routing policies. On 7,487 held-out comparisons, the prompt-aware router scored <b>+0.03 points per 100 comparisons</b> over always choosing the globally stronger model (95% CI &minus;0.52 to +0.59): no detectable gain. Following feedback on our presentation, we added a <b>fallback analysis</b>: when a bad first answer can be noticed and the other model asked, the first pick matters much less, and a &ldquo;start cheap, escalate on a bad answer&rdquo; cascade matches or beats always paying for the stronger model at 29&ndash;51% lower cost (5&times; cost ratio) once at least ~57% of bad answers are noticed. We also extended the prototype dashboard with these results.</p>
+</div>
+
+<h2>1. Problem and decision</h2>
+<p>No single LLM gives the preferred answer to every prompt. Our users are developers and product managers who can call several models and want to maximize the share of answers their users prefer. Their decision: <b>for an incoming prompt and two candidate models, which one should answer?</b> The decision is made before either model responds, so only the prompt and the model identities may be used. The natural baseline is the policy most teams already use: <b>always pick the model that is stronger overall</b>. Our question is whether a prompt-aware predictive model beats that baseline by enough to matter, and, after feedback, how the answer changes when the system can <i>fall back</i> to the other model.</p>
+
+<h2>2. Data</h2>
+<p>We use the public Chatbot Arena human-preference release (pinned revision, verified by SHA-256). Each row is a prompt, two anonymous chatbots, their answers and one human vote: A wins, B wins or tie. We never use the answers as inputs, because a router has to decide before they exist.</p>
+<table>
+<thead><tr><th>Step</th><th class="n">Rows</th><th>Notes</th></tr></thead>
+<tbody>
+<tr><td>Raw release</td><td class="n">57,477</td><td>64 chatbots; 1,273 of 2,016 possible pairs observed (median 17 rows per pair)</td></tr>
+<tr><td>Single-turn prompts kept</td><td class="n">49,938</td><td>7,539 multi-turn rows dropped; 0 invalid labels, 0 self-pairs</td></tr>
+<tr><td>Eligible chatbots only</td><td class="n">49,847</td><td>&ge;100 training votes and &ge;5 opponents; one model (91 rows) excluded</td></tr>
+<tr><td>Prompt groups (near-duplicates merged)</td><td class="n">39,708</td><td>character 4-gram TF-IDF cosine &ge; 0.8; cutoffs 0.7 / 0.9 give 37,570 / 41,101</td></tr>
+</tbody></table>
+<p>Outcomes are balanced (A 34.7%, B 34.0%, tie 31.3%), so there is no strong position bias. We split <b>by prompt group</b> (70/15/15, seed 242) so that the same or a near-identical prompt never appears in two splits: 34,838 training, 7,522 validation and 7,487 test comparisons. Training rows carry a grouped 3-fold label for cross-validation.</p>
+
+<h2>3. Predictive analysis</h2>
+<h3>Features</h3>
+<p>Three nested input sets, each including the identities of model A and model B: <b>ids</b> (identities only); <b>eng</b>, which adds 18 engineered prompt features (length in characters, words and lines; code fences; coding, math and writing keywords; list items; question marks; digit, non-ASCII and capital-letter shares; and one-hot task category from keyword rules); and <b>eng_text</b>, which adds a 50-dimensional TF-IDF + truncated-SVD text representation. All scalers and vocabularies are fit on training rows only (Appendix A).</p>
+<h3>Models</h3>
+<p>Every model outputs P(A wins), P(B wins), P(tie). <b>Baseline 1</b> predicts the training outcome frequencies. <b>Baseline 2</b> is a <i>global Davidson</i> model, a Bradley&ndash;Terry model with ties, with one strength per chatbot and no prompt information. The four compared families are: <b>prompt-aware Davidson</b> (each chatbot&rsquo;s strength is linear in the prompt features); <b>multinomial logistic regression</b> with chatbot &times; feature interactions; <b>gradient boosting</b> (histogram GBM, chatbot IDs as categorical); and a <b>random forest</b>. The classifiers are trained on both A/B orders and averaged, so swapping A and B swaps the probabilities exactly. Hyperparameters were tuned by grouped 3-fold CV on training data with log loss; probabilities were temperature-calibrated on validation.</p>
+<h3>Model selection rule (fixed before seeing results)</h3>
+<p>Keep candidates whose validation log loss is no worse than global Davidson; keep those whose routing score is within one standard error of the best; then choose the simplest (Davidson &lt; logistic &lt; boosting &lt; forest; eng before eng_text). This chose <b>logistic regression with eng features</b>. Logistic + eng_text had the highest validation routing score, but it was within one standard error and more complex.</p>
+<table>
+<thead><tr><th>Validation log loss (7,522 rows)</th><th class="n">ids only</th><th class="n">+ 18 prompt features</th><th class="n">+ prompt text</th></tr></thead>
+<tbody>
+<tr><td>Davidson (one strength per chatbot)</td><td class="n">1.0453 (baseline)</td><td class="n">1.0434</td><td class="n">1.0433</td></tr>
+<tr class="hl"><td>Logistic regression</td><td class="n">1.0458</td><td class="n"><b>1.0429 (selected)</b></td><td class="n">1.0374</td></tr>
+<tr><td>Gradient boosting</td><td class="n">1.0445</td><td class="n">1.0400</td><td class="n">1.0368</td></tr>
+<tr><td>Random forest</td><td class="n">1.0504</td><td class="n">1.0494</td><td class="n">1.0606</td></tr>
+</tbody></table>
+<h3>Test-set prediction quality</h3>
+<table>
+<thead><tr><th>Predictor (7,487 test rows)</th><th class="n">Log loss</th><th class="n">Balanced acc.</th><th class="n">Calib. error (ECE)</th><th class="n">F1: A / B / tie</th><th class="n">Tie recall</th></tr></thead>
+<tbody>
+<tr><td>Outcome frequencies (baseline 1)</td><td class="n">1.0978</td><td class="n">0.333</td><td class="n">0.003</td><td class="n">0.52 / 0.00 / 0.00</td><td class="n">0.00</td></tr>
+<tr><td>Global Davidson, model names only (baseline 2)</td><td class="n">1.0459</td><td class="n">0.432</td><td class="n">0.012</td><td class="n">0.53 / 0.53 / 0.00</td><td class="n">0.00</td></tr>
+<tr class="hl"><td>Final model: logistic + prompt features</td><td class="n">1.0402</td><td class="n">0.455</td><td class="n">0.012</td><td class="n">0.52 / 0.52 / 0.26</td><td class="n">0.19</td></tr>
+</tbody></table>
+<p>Knowing <i>which two chatbots</i> are compared lowers log loss by 0.052. Adding the prompt lowers it by a further 0.006. The prompt mainly helps to recognize likely ties. The final model is well calibrated (ECE 0.012; Appendix C), so its probabilities can be used directly in the decision rules below. Human preference is noisy: even the best model has only 45.5% balanced accuracy on a three-way outcome.</p>
+
+<h2>4. Decision analysis</h2>
+<h3>Policies and score</h3>
+<p>A policy picks one of the two chatbots in each test comparison. It scores 1 if that chatbot won the vote, 0.5 for a tie and 0 for a loss. Because the tie term is shared, the prompt-aware policy simply picks the model with the higher predicted P(win). All policies are scored on the same rows, and the gain over the baseline is the paired difference with a 95% <b>cluster bootstrap</b> interval (5,000 resamples of prompt groups). The prompt-aware gain was fixed in advance as the primary result. The test set was used once, protected by a hash receipt.</p>
+<table>
+<thead><tr><th>Policy (test, n = 7,487)</th><th class="n">Score / 100</th><th class="n">Picks the loser</th><th class="n">Switched vs. baseline</th><th class="n">Gain / 100 (95% CI)</th></tr></thead>
+<tbody>
+<tr><td>Always model A / always model B (position only)</td><td class="n">50.61 / 49.39</td><td class="n">33.7% / 34.9%</td><td class="n">~50%</td><td class="n">&minus;9.55 / &minus;10.77</td></tr>
+<tr><td>Prompt-length rule (each model&rsquo;s score on short vs. long prompts)</td><td class="n">59.30</td><td class="n">25.0%</td><td class="n">14.9%</td><td class="n">&minus;0.85 (&minus;1.62 to &minus;0.12)</td></tr>
+<tr><td>Best model for the task category</td><td class="n">58.92</td><td class="n">&ndash;</td><td class="n">18.0%</td><td class="n">&minus;1.24 (&minus;2.07 to &minus;0.41)</td></tr>
+<tr><td><b>Always the globally stronger model (baseline)</b></td><td class="n">60.16</td><td class="n">24.1%</td><td class="n">0%</td><td class="n">&ndash;</td></tr>
+<tr class="hl"><td><b>Prompt-aware model (main result)</b></td><td class="n">60.18</td><td class="n">24.1%</td><td class="n">9.2%</td><td class="n"><b>+0.03 (&minus;0.52 to +0.59)</b></td></tr>
+</tbody></table>
+<p>A variant that switches only when confident (threshold tuned on validation) chose &tau; = 0 and makes the same picks. Simple prompt rules (length, task category) do <i>worse</i> than the baseline. The prompt-aware model changes the baseline&rsquo;s pick on 691 comparisons (9.2%), and on those rows its pick scores 0.501 against 0.499: the switches are coin flips. <b>The test has 80% power to detect a gain of 0.8 points per 100</b>, so we can rule out large gains but not small ones. Confirming a gain of about +0.5 would take roughly 2.5&times; more test votes (~19,000).</p>
+
+<h3>Sensitivity analysis</h3>
+<table>
+<thead><tr><th>Assumption changed</th><th>Result</th><th>Changes the decision?</th></tr></thead>
+<tbody>
+<tr><td>Tie worth 0, 0.25, 0.5, 0.75 or 1</td><td>Gain unchanged (+0.03): both policies score the same on a tie</td><td>No</td></tr>
+<tr><td>Training data 25% / 50% / 75% / 100% (validation)</td><td>+0.20 / +0.32 / +0.19 / +0.41; all CIs include 0, no trend</td><td>No</td></tr>
+<tr><td>Chatbot coverage (100&ndash;499, 500&ndash;999, 1,000+ training votes)</td><td>+0.43, &minus;0.20, +0.17; all CIs include 0</td><td>No</td></tr>
+<tr><td>Task category (analysis, coding, math, other, question, writing)</td><td>&minus;1.08 to +0.60; every CI includes 0 (descriptive)</td><td>No</td></tr>
+<tr><td>Out-of-fold training estimate (34,581 rows)</td><td>+0.51 (+0.22 to +0.79): small, slightly optimistic, consistent with test</td><td>Small gain possible</td></tr>
+<tr><td>Cost-aware routing (higher tier costs 2&times;, 5&times;, 10&times; the lower tier)</td><td>Saves 1.4% / 11.7% / 32.1% of spend for +0.09 / &minus;0.67 / &minus;4.39 points; the global-strength policy makes a similar trade</td><td>Trade-off, not a prompt advantage</td></tr>
+</tbody></table>
+
+<h3>Assumptions versus evidence</h3>
+<div class="two small">
+<div class="box"><b>Evidence (measured on held-out data)</b>
+<ul><li>Model identity carries most of the predictive signal; prompt features add a small log-loss improvement.</li>
+<li>The prompt-aware router&rsquo;s gain over the stronger-model baseline is +0.03 points per 100 (95% CI &minus;0.52 to +0.59).</li>
+<li>Simple prompt rules (length, task category) lose to the baseline.</li>
+<li>The null result holds across tie values, training size, coverage and categories.</li></ul></div>
+<div class="box"><b>Assumptions (not tested by our data)</b>
+<ul><li>An Arena vote measures answer quality for our users. Voters are self-selected, and style may sway votes.</li>
+<li>Model versions and the prompt mix stay as in 2023&ndash;24.</li>
+<li>Costs (1 vs. 2/5/10 units), the share of bad answers a system notices, and the quality of a second answer (Section 5).</li>
+<li>The ranking of all 63 models in the prototype extends pairwise results; it was not evaluated.</li></ul></div>
+</div>
+
+<h2>5. Fallback strategies <span class="tag">new since presentation</span></h2>
+<p>Our presentation evaluated a <b>one-shot</b> decision: pick one model and live with the answer. Real systems rarely work this way. If the first answer is unsatisfactory, the user can click &ldquo;regenerate&rdquo;, give a thumbs-down, or an automatic check can fail, and the system then <b>falls back</b> to another model. We evaluated three fallback strategies on the same stored test predictions, with no retraining (<code>extensions/fallback_numbers.py</code>).</p>
+<p><b>Modelling the fallback.</b> The data has one vote per prompt, so we use it as the stand-in for &ldquo;the user was not satisfied&rdquo;: the first answer is bad if it lost the vote. A share <i>r</i> of bad answers is <i>noticed</i>. A noticed bad answer triggers a second call to the other model, the user sees both answers and keeps the preferred one, so the request ends with the winner. A request then scores <i>u</i> + <i>r</i>&middot;1[loss] and costs <i>c</i>(first) + <i>r</i>&middot;1[loss]&middot;<i>c</i>(second). We vary <i>r</i> from 0.25 to 1 and the cost ratio from 2&times; to 10&times;.</p>
+
+<h3>(a) Does the router still matter when a fallback exists?</h3>
+<table>
+<thead><tr><th>Bad answers noticed (<i>r</i>)</th><th class="n">Start with stronger model</th><th class="n">Start with router&rsquo;s pick</th><th class="n">Difference / 100 (95% CI)</th><th class="n">Second calls</th></tr></thead>
+<tbody>
+<tr><td>0 (one-shot, presentation)</td><td class="n">60.16</td><td class="n">60.18</td><td class="n">+0.03 (&minus;0.52 to +0.59)</td><td class="n">0%</td></tr>
+<tr><td>25%</td><td class="n">66.19</td><td class="n">66.21</td><td class="n">+0.02 (&minus;0.39 to +0.44)</td><td class="n">6.0%</td></tr>
+<tr class="hl"><td>50%</td><td class="n">72.22</td><td class="n">72.23</td><td class="n">+0.01 (&minus;0.26 to +0.30)</td><td class="n">12.1%</td></tr>
+<tr><td>75%</td><td class="n">78.25</td><td class="n">78.26</td><td class="n">+0.01 (&minus;0.13 to +0.15)</td><td class="n">18.1%</td></tr>
+<tr><td>100%</td><td class="n">84.28</td><td class="n">84.28</td><td class="n">0.00</td><td class="n">24.1%</td></tr>
+</tbody></table>
+<p>A fallback lifts the score by about 6 points per 100 for every 25% of bad answers it catches, far more than any routing rule we tested. It also shrinks the value of a clever first pick toward zero: a wrong first pick is repaired at the cost of one extra call. The extra-call rate equals <i>r</i> times the first pick&rsquo;s loss rate (24.1%), and it is the same for both first picks.</p>
+
+<h3>(b) Cost-aware cascade: start cheap, escalate on a bad answer</h3>
+<p>On the 2,253 test comparisons between a higher-tier model (GPT-4 and full Claude 1/2) and a lower-tier model, we compare <b>always paying for the higher tier</b> with fallback plans. At a 5&times; cost ratio:</p>
+<div class="two"><div><table>
+<thead><tr><th>Plan (cost ratio 5&times;)</th><th class="n"><i>r</i></th><th class="n">Score / 100</th><th class="n">Cost / request</th></tr></thead>
+<tbody>
+<tr><td>Always higher tier, no fallback</td><td class="n">&ndash;</td><td class="n">64.6</td><td class="n">5.00</td></tr>
+<tr><td rowspan="3">Lower tier first, escalate on a noticed bad answer</td><td class="n">0.50</td><td class="n">61.1</td><td class="n">2.28</td></tr>
+<tr class="hl"><td class="n">0.75</td><td class="n">73.9</td><td class="n">2.93</td></tr>
+<tr><td class="n">1.00</td><td class="n">86.8</td><td class="n">3.57</td></tr>
+<tr><td>Router&rsquo;s pick first, fall back to the other</td><td class="n">0.50</td><td class="n">75.7</td><td class="n">4.80</td></tr>
+<tr><td>Stronger model first, fall back to the other</td><td class="n">0.50</td><td class="n">75.8</td><td class="n">4.93</td></tr>
+</tbody></table></div><div><p class="small" style="margin-top:6px">At <i>r</i> = 0.75 the cascade scores +9.3 points per 100 (95% CI +7.1 to +11.5) more than always using the higher tier, at 41% lower cost (&minus;2.07 units, CI &minus;2.17 to &minus;1.98). Break-even: the cascade matches the higher tier&rsquo;s quality once <b><i>r</i> &asymp; 0.57</b>, while costing about 51% less. Other cost ratios and a chart are in Appendix B.</p></div></div>
+
+
+<p><b>(c) Ask both models when unsure.</b> Sending the 10% least certain prompts to both models (1.10 calls per request) gives 63.38 points per 100 when the prompt-aware model chooses which prompts, against 63.02 with the global model&rsquo;s confidence (+0.36, CI &minus;0.17 to +0.86): not significant.</p>
+
+<div class="box"><b>Recommendation.</b> Deploy the globally stronger model as the default first choice. The prompt-aware router does not earn its complexity as a one-shot selector. Invest instead in a <b>fallback</b>: a regenerate button or automatic quality check that routes a bad answer to the second model. If the cheaper model is the default, a cascade is worthwhile once the system catches at least ~57% of bad answers. Set the detection threshold and cost margin on validation data and confirm them on fresh traffic with an A/B test before rollout, because <i>r</i> and the costs are assumptions here.</div>
+
+<h2>6. Prototype</h2>
+<p>The prototype is a public web dashboard (<a href="https://optiroute.cloud.run/">optiroute.cloud.run</a>; Starlette + JavaScript, deployed on Google Cloud Run from the repository&rsquo;s Dockerfile). It serves the saved model and stored predictions and does no retraining. Users can:</p>
+<ul>
+<li><b>Route a prompt:</b> type a prompt, see the predicted task category, a ranking of the supported models by average expected preference, the votes behind each, and <b>a fallback chain</b> (&ldquo;ask X first; if the answer is not good enough, ask Y, then Z&rdquo;) <span class="tag">new</span>.</li>
+<li><b>Compare two models</b> head-to-head: predicted win/tie/loss probabilities next to the historical votes for that pair.</li>
+<li><b>Inspect the evidence:</b> data cleaning, model-choice table, policy results by split and category, calibration, power and equivalence tests, and comparison with published router studies.</li>
+<li><b>Change assumptions:</b> the value of a tie and the switching threshold (&ldquo;What if&rdquo;), cost ratio and margin (&ldquo;Cost&rdquo;), and, <span class="tag">new</span>, the share of bad answers noticed and the cost ratio in a <b>Fallback</b> section that redraws the cost&ndash;quality chart, the fallback tables and the extra baselines (Appendix D).</li>
+</ul>
+
+<h2>7. Limitations and conclusion</h2>
+<p>Results apply to choosing between the two chatbots Arena showed, under Arena&rsquo;s prompt mix and 2023&ndash;24 model versions. Votes reflect preference, not correctness. Task categories come from keyword rules. The fallback analysis assumes the second answer is seen alongside the first and that a noticed failure equals a lost vote; real detection is imperfect and may be correlated with prompt type. A stronger prompt representation (e.g., a fine-tuned LLM as in P2L, trained on far more votes) might find the small gains our test cannot detect. <b>Conclusion:</b> with 50k votes and interpretable prompt features, a prompt-aware router does not beat always using the stronger model, while a fallback strategy is a much larger and more reliable lever on both quality and cost.</p>
+
+<h2>8. Changes since the presentation</h2>
+<table>
+<thead><tr><th>Feedback</th><th>Change</th></tr></thead>
+<tbody>
+<tr><td>Decision analysis: &ldquo;One shot try one of the two models &hellip; a more realistic thing would have some kind of fallback strategy.&rdquo;</td><td>New Section 5: reactive fallback at four detection rates, a cost-aware cascade at three cost ratios, and an ask-both policy, all with paired cluster-bootstrap CIs; a break-even detection rate; an updated recommendation.</td></tr>
+<tr><td>Prototype: &ldquo;dashboard can use more work.&rdquo;</td><td>New interactive Fallback section (two sliders, a cost&ndash;quality chart, three tables); a fallback chain in every routing answer; extra baselines shown on the site.</td></tr>
+<tr><td>Predictive analysis (&minus;0.25)</td><td>Added per-outcome F1 and tie recall against both baselines, calibration, and the baselines from our proposal (always A, always B, prompt-length rule).</td></tr>
+</tbody></table>
+
+<h2>AI use statement</h2>
+<p class="small">We used Claude (Anthropic), mainly through Claude Code, as a coding and writing assistant. It helped write and review the pipeline code, tests and website, run the analyses (including the fallback analysis in Section 5), and draft and edit this report. Team members framed the problem, chose the design, the evaluation protocol and the model-selection rule, checked every reported number against the repository outputs, and take responsibility for the content.</p>
+
+<h2>References</h2>
+<div class="refs">
+<p>Chiang, W.-L. et al. (2024). Chatbot Arena: An open platform for evaluating LLMs by human preference. <i>ICML</i>.</p>
+<p>Davidson, R. R. (1970). On extending the Bradley&ndash;Terry model to accommodate ties in paired comparison experiments. <i>JASA</i> 65(329).</p>
+<p>Frick, E. et al. (2025). Prompt-to-Leaderboard (P2L). arXiv:2502.14855.</p>
+<p>Ong, I. et al. (2024). RouteLLM: Learning to route LLMs with preference data. arXiv:2406.18665.</p>
+<p>Hu, Q. J. et al. (2024). RouterBench: A benchmark for multi-LLM routing systems. arXiv:2403.12031.</p>
+<p>Chen, L., Zaharia, M., Zou, J. (2023). FrugalGPT: How to use large language models while reducing cost and improving performance. arXiv:2305.05176.</p>
+<p>Lakens, D. (2017). Equivalence tests: A practical primer. <i>Social Psychological and Personality Science</i> 8(4).</p>
+</div>
+
+<!-- ================= APPENDIX ================= -->
+<div class="pb"></div>
+<h1 style="font-size:15pt">Appendix</h1>
+
+<h2>A. Features, tuning grids and reproducibility</h2>
+<table>
+<thead><tr><th>#</th><th>Engineered prompt feature</th><th>#</th><th>Engineered prompt feature</th></tr></thead>
+<tbody>
+<tr><td>1&ndash;3</td><td>log characters, log words, log lines</td><td>10</td><td>Question mark present</td></tr>
+<tr><td>4</td><td>Mean word length (capped at 30)</td><td>11&ndash;13</td><td>Share of digits, non-ASCII, capital letters</td></tr>
+<tr><td>5</td><td>Code fence present</td><td>14&ndash;18</td><td>One-hot category: coding, math, writing, analysis, question (&ldquo;other&rdquo; = reference)</td></tr>
+<tr><td>6&ndash;8</td><td>Coding, math, writing keywords</td><td></td><td>Keyword and character features read the first 4,000 characters</td></tr>
+<tr><td>9</td><td>List items</td><td></td><td></td></tr>
+</tbody></table>
+<table>
+<thead><tr><th>Family</th><th>Grid (grouped 3-fold CV on training rows, log loss)</th></tr></thead>
+<tbody>
+<tr><td>Davidson</td><td>&lambda;<sub>&alpha;</sub> &isin; {1e-6, 1e-5, 1e-4, 1e-3} on ids; then &lambda;<sub>&beta;</sub> &isin; {0.001, 0.003, 0.01, 0.03, 0.1, 0.3}</td></tr>
+<tr><td>Logistic</td><td>C &isin; {0.01, 0.1, 1, 10} (selected C = 1)</td></tr>
+<tr><td>Boosting</td><td>4 settings of learning rate, iterations, depth / leaf count, min leaf size</td></tr>
+<tr><td>Random forest</td><td>200 trees; max depth {8, 16, none} &times; min leaf {5, 20}; 400 trees on the best setting</td></tr>
+</tbody></table>
+<p class="small"><b>Reproduce:</b> <code>uv sync</code>, then <code>uv run optiroute all</code> (about 30 minutes; downloads the pinned data, tunes, selects, tests once, writes <code>reports/</code>). Fallback numbers: <code>uv run python extensions/fallback_numbers.py</code> (about 1 minute; writes <code>reports/fallback.csv</code>, <code>reports/baselines_extra.csv</code>, <code>reports/figures/fallback.png</code>). Website: <code>uv run uvicorn --app-dir app server:app</code>. Unit tests: <code>uv run pytest</code>.</p>
+
+<h2>B. Fallback cascade at every cost ratio</h2>
+<figure><img src="fallback.png" alt="Score against cost for four fallback plans" style="max-width:62%"><figcaption class="cap" style="text-align:center">Score against expected cost on cross-tier test pairs (costs 1 and 5). Each point is a detection rate <i>r</i> = 0.25, 0.5, 0.75, 1.</figcaption></figure>
+<table>
+<thead><tr><th>Cost ratio</th><th>Plan</th><th class="n"><i>r</i> = 0.25</th><th class="n"><i>r</i> = 0.5</th><th class="n"><i>r</i> = 0.75</th><th class="n"><i>r</i> = 1</th></tr></thead>
+<tbody>
+<tr><td rowspan="3">2&times;</td><td>Always higher tier (score / cost)</td><td class="n" colspan="4">64.6 / 2.00 at every <i>r</i></td></tr>
+<tr><td>Lower first, escalate</td><td class="n">48.2 / 1.26</td><td class="n">61.1 / 1.51</td><td class="n">73.9 / 1.77</td><td class="n">86.8 / 2.03</td></tr>
+<tr><td>Router&rsquo;s pick first, fall back</td><td class="n">70.2 / 1.97</td><td class="n">75.7 / 2.03</td><td class="n">81.3 / 2.10</td><td class="n">86.8 / 2.16</td></tr>
+<tr><td rowspan="3">5&times;</td><td>Always higher tier</td><td class="n" colspan="4">64.6 / 5.00</td></tr>
+<tr><td>Lower first, escalate</td><td class="n">48.2 / 1.64</td><td class="n">61.1 / 2.28</td><td class="n">73.9 / 2.93</td><td class="n">86.8 / 3.57</td></tr>
+<tr><td>Router&rsquo;s pick first, fall back</td><td class="n">70.2 / 4.71</td><td class="n">75.7 / 4.80</td><td class="n">81.3 / 4.89</td><td class="n">86.8 / 4.98</td></tr>
+<tr><td rowspan="3">10&times;</td><td>Always higher tier</td><td class="n" colspan="4">64.6 / 10.00</td></tr>
+<tr><td>Lower first, escalate</td><td class="n">48.2 / 2.29</td><td class="n">61.1 / 3.57</td><td class="n">73.9 / 4.85</td><td class="n">86.8 / 6.14</td></tr>
+<tr><td>Router&rsquo;s pick first, fall back</td><td class="n">70.2 / 9.27</td><td class="n">75.7 / 9.40</td><td class="n">81.3 / 9.54</td><td class="n">86.8 / 9.67</td></tr>
+</tbody></table>
+<p class="cap">Each cell: score per 100 / expected cost per request on 2,253 cross-tier test comparisons. The stronger-model-first plan scores within 0.2 points of the router-first plan at every setting. Full table with CIs in <code>reports/fallback.csv</code>.</p>
+
+<h2>C. Policy gains and calibration</h2>
+<div class="two">
+<figure><img src="policy_gain.png" alt="Gain of each policy"><figcaption class="cap">Test-set gain of each policy over the stronger-model baseline, 95% cluster-bootstrap CI.</figcaption></figure>
+<figure><img src="calibration.png" alt="Calibration"><figcaption class="cap">Calibration of the final model on test data (bins with &ge;30 comparisons).</figcaption></figure>
+</div>
+<h2>D. Prototype: new fallback features</h2>
+<div class="two" style="grid-template-columns: 1fr 2fr; align-items:start">
+<figure><img src="dashboard_answer.png" alt="Routing answer with fallback chain"><figcaption class="cap">Routing answer for a coding prompt, now with a fallback chain.</figcaption></figure>
+<figure><img src="dashboard_fallback.png" alt="Fallback section of the dashboard"><figcaption class="cap">New Fallback section: sliders for the share of bad answers noticed and the cost ratio; the chart and tables update live.</figcaption></figure>
+</div>
+
+</body>
+</html>

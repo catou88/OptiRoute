@@ -1,0 +1,920 @@
+{
+ "n_test": 7487,
+ "n_cross": 2253,
+ "length_cut": 80.0,
+ "detect": [
+  0.25,
+  0.5,
+  0.75,
+  1.0
+ ],
+ "ratios": [
+  2,
+  5,
+  10
+ ],
+ "budgets": [
+  0.05,
+  0.1,
+  0.2,
+  0.3,
+  0.5
+ ],
+ "baselines": [
+  {
+   "policy": "Always the globally stronger model (baseline)",
+   "score": 0.6015760651796447,
+   "loss_rate": 0.24121811139308133,
+   "switched": 0.0,
+   "gain": 0.0,
+   "lo": 0.0,
+   "hi": 0.0
+  },
+  {
+   "policy": "Always model A (first position)",
+   "score": 0.5060772004808335,
+   "loss_rate": 0.3367169760918926,
+   "switched": 0.49819687458260986,
+   "gain": -9.549886469881127,
+   "lo": -10.897132003776655,
+   "hi": -8.215767730163474
+  },
+  {
+   "policy": "Always model B (second position)",
+   "score": 0.49392279951916657,
+   "loss_rate": 0.34887137705355953,
+   "switched": 0.5018031254173901,
+   "gain": -10.765326566047815,
+   "lo": -12.136647367002567,
+   "hi": -9.392599385676736
+  },
+  {
+   "policy": "Prompt-length rule (split at 80 characters)",
+   "score": 0.5930279150527581,
+   "loss_rate": 0.24976626151996795,
+   "switched": 0.14919193268331776,
+   "gain": -0.8548150126886602,
+   "lo": -1.6241203881544035,
+   "hi": -0.116580310880829
+  },
+  {
+   "policy": "Prompt-aware model (main result)",
+   "score": 0.6018431948711099,
+   "loss_rate": 0.24095098170161613,
+   "switched": 0.09229330840122879,
+   "gain": 0.026712969146520632,
+   "lo": -0.5211784487104768,
+   "hi": 0.5915027919419393
+  }
+ ],
+ "reactive": [
+  {
+   "detect": 0.25,
+   "first_choice": "global",
+   "score": 0.661880593027915,
+   "calls": 1.0603045278482703,
+   "fallback_rate": 0.06030452784827033
+  },
+  {
+   "detect": 0.25,
+   "first_choice": "prompt",
+   "score": 0.662080940296514,
+   "calls": 1.060237745425404,
+   "fallback_rate": 0.060237745425404034
+  },
+  {
+   "detect": 0.25,
+   "first_choice": "prompt minus global",
+   "score": 0.00020034726859890478,
+   "score_lo": -0.003908838365328576,
+   "score_hi": 0.004436270939564545,
+   "calls": -6.678242286630158e-05,
+   "calls_lo": -0.0014620120685328404,
+   "calls_hi": 0.0013365767968894675
+  },
+  {
+   "detect": 0.5,
+   "first_choice": "global",
+   "score": 0.7221851208761854,
+   "calls": 1.1206090556965407,
+   "fallback_rate": 0.12060905569654067
+  },
+  {
+   "detect": 0.5,
+   "first_choice": "prompt",
+   "score": 0.722318685721918,
+   "calls": 1.120475490850808,
+   "fallback_rate": 0.12047549085080807
+  },
+  {
+   "detect": 0.5,
+   "first_choice": "prompt minus global",
+   "score": 0.00013356484573260317,
+   "score_lo": -0.002605892243552384,
+   "score_hi": 0.0029575139597096964,
+   "calls": -0.00013356484573260317,
+   "calls_lo": -0.0029240241370656807,
+   "calls_hi": 0.002673153593778935
+  },
+  {
+   "detect": 0.75,
+   "first_choice": "global",
+   "score": 0.7824896487244557,
+   "calls": 1.180913583544811,
+   "fallback_rate": 0.18091358354481102
+  },
+  {
+   "detect": 0.75,
+   "first_choice": "prompt",
+   "score": 0.782556431147322,
+   "calls": 1.180713236276212,
+   "fallback_rate": 0.1807132362762121
+  },
+  {
+   "detect": 0.75,
+   "first_choice": "prompt minus global",
+   "score": 6.678242286630158e-05,
+   "score_lo": -0.001302946121776192,
+   "score_hi": 0.0014787569798548482,
+   "calls": -0.00020034726859890478,
+   "calls_lo": -0.004386036205598521,
+   "calls_hi": 0.0040097303906684026
+  },
+  {
+   "detect": 1.0,
+   "first_choice": "global",
+   "score": 0.842794176572726,
+   "calls": 1.2412181113930814,
+   "fallback_rate": 0.24121811139308133
+  },
+  {
+   "detect": 1.0,
+   "first_choice": "prompt",
+   "score": 0.842794176572726,
+   "calls": 1.2409509817016162,
+   "fallback_rate": 0.24095098170161613
+  },
+  {
+   "detect": 1.0,
+   "first_choice": "prompt minus global",
+   "score": 0.0,
+   "score_lo": 0.0,
+   "score_hi": 0.0,
+   "calls": -0.00026712969146520634,
+   "calls_lo": -0.0058480482741313615,
+   "calls_hi": 0.00534630718755787
+  }
+ ],
+ "cascade": [
+  {
+   "ratio": 2,
+   "detect": 0.25,
+   "plan": "Always higher tier, no fallback",
+   "score": 0.6462494451841988,
+   "cost": 2.0,
+   "calls": 1.0
+  },
+  {
+   "ratio": 2,
+   "detect": 0.25,
+   "plan": "Lower tier first, escalate on a detected loss",
+   "score": 0.48224589436307147,
+   "cost": 1.2569906790945407,
+   "calls": 1.1284953395472703
+  },
+  {
+   "ratio": 2,
+   "detect": 0.25,
+   "plan": "Global-strength pick, fall back to the other",
+   "score": 0.7032845095428317,
+   "cost": 2.0047714158899246,
+   "calls": 1.054815801154017
+  },
+  {
+   "ratio": 2,
+   "detect": 0.25,
+   "plan": "Prompt-aware pick, fall back to the other",
+   "score": 0.7019529516200621,
+   "cost": 1.9677097203728362,
+   "calls": 1.0552596537949401
+  },
+  {
+   "ratio": 2,
+   "detect": 0.25,
+   "plan": "Lower tier first, escalate on a detected loss minus always higher tier",
+   "score": -0.1640035508211274,
+   "score_lo": -0.19698181961254316,
+   "score_hi": -0.13215531561461794,
+   "cost": -0.7430093209054593,
+   "cost_lo": -0.7549542026664083,
+   "cost_hi": -0.7309429225338968
+  },
+  {
+   "ratio": 2,
+   "detect": 0.25,
+   "plan": "Prompt-aware pick, fall back to the other minus always higher tier",
+   "score": 0.0557035064358633,
+   "score_lo": 0.04492012141229954,
+   "score_hi": 0.0665551407807474,
+   "cost": -0.032290279627163784,
+   "cost_lo": -0.044395966163752285,
+   "cost_hi": -0.020420988092250486
+  },
+  {
+   "ratio": 2,
+   "detect": 0.5,
+   "plan": "Always higher tier, no fallback",
+   "score": 0.6462494451841988,
+   "cost": 2.0,
+   "calls": 1.0
+  },
+  {
+   "ratio": 2,
+   "detect": 0.5,
+   "plan": "Lower tier first, escalate on a detected loss",
+   "score": 0.6107412339103417,
+   "cost": 1.5139813581890813,
+   "calls": 1.2569906790945407
+  },
+  {
+   "ratio": 2,
+   "detect": 0.5,
+   "plan": "Global-strength pick, fall back to the other",
+   "score": 0.7581003106968487,
+   "cost": 2.0645805592543276,
+   "calls": 1.1096316023080337
+  },
+  {
+   "ratio": 2,
+   "detect": 0.5,
+   "plan": "Prompt-aware pick, fall back to the other",
+   "score": 0.7572126054150022,
+   "cost": 2.03173546382601,
+   "calls": 1.1105193075898803
+  },
+  {
+   "ratio": 2,
+   "detect": 0.5,
+   "plan": "Lower tier first, escalate on a detected loss minus always higher tier",
+   "score": -0.03550821127385708,
+   "score_lo": -0.061943484512158205,
+   "score_hi": -0.007196916056958548,
+   "cost": -0.48601864181091875,
+   "cost_lo": -0.5097860917146895,
+   "cost_hi": -0.46208100264458096
+  },
+  {
+   "ratio": 2,
+   "detect": 0.5,
+   "plan": "Prompt-aware pick, fall back to the other minus always higher tier",
+   "score": 0.11096316023080337,
+   "score_lo": 0.09892320404408025,
+   "score_hi": 0.12329099747201834,
+   "cost": 0.031735463826009766,
+   "cost_lo": 0.018119143417200934,
+   "cost_hi": 0.04581534635654879
+  },
+  {
+   "ratio": 2,
+   "detect": 0.75,
+   "plan": "Always higher tier, no fallback",
+   "score": 0.6462494451841988,
+   "cost": 2.0,
+   "calls": 1.0
+  },
+  {
+   "ratio": 2,
+   "detect": 0.75,
+   "plan": "Lower tier first, escalate on a detected loss",
+   "score": 0.7392365734576121,
+   "cost": 1.7709720372836217,
+   "calls": 1.385486018641811
+  },
+  {
+   "ratio": 2,
+   "detect": 0.75,
+   "plan": "Global-strength pick, fall back to the other",
+   "score": 0.8129161118508655,
+   "cost": 2.1243897026187306,
+   "calls": 1.1644474034620507
+  },
+  {
+   "ratio": 2,
+   "detect": 0.75,
+   "plan": "Prompt-aware pick, fall back to the other",
+   "score": 0.8124722592099423,
+   "cost": 2.095761207279183,
+   "calls": 1.1657789613848202
+  },
+  {
+   "ratio": 2,
+   "detect": 0.75,
+   "plan": "Lower tier first, escalate on a detected loss minus always higher tier",
+   "score": 0.09298712827341322,
+   "score_lo": 0.07126664935086995,
+   "score_hi": 0.11494169269643278,
+   "cost": -0.22902796271637815,
+   "cost_lo": -0.2641195245489692,
+   "cost_hi": -0.19179790932359006
+  },
+  {
+   "ratio": 2,
+   "detect": 0.75,
+   "plan": "Prompt-aware pick, fall back to the other minus always higher tier",
+   "score": 0.16622281402574346,
+   "score_lo": 0.1517506170907461,
+   "score_hi": 0.18148792861593172,
+   "cost": 0.09576120727918332,
+   "cost_lo": 0.07897032850582833,
+   "cost_hi": 0.11333056613642745
+  },
+  {
+   "ratio": 2,
+   "detect": 1.0,
+   "plan": "Always higher tier, no fallback",
+   "score": 0.6462494451841988,
+   "cost": 2.0,
+   "calls": 1.0
+  },
+  {
+   "ratio": 2,
+   "detect": 1.0,
+   "plan": "Lower tier first, escalate on a detected loss",
+   "score": 0.8677319130048824,
+   "cost": 2.0279627163781626,
+   "calls": 1.5139813581890813
+  },
+  {
+   "ratio": 2,
+   "detect": 1.0,
+   "plan": "Global-strength pick, fall back to the other",
+   "score": 0.8677319130048824,
+   "cost": 2.1841988459831336,
+   "calls": 1.2192632046160674
+  },
+  {
+   "ratio": 2,
+   "detect": 1.0,
+   "plan": "Prompt-aware pick, fall back to the other",
+   "score": 0.8677319130048824,
+   "cost": 2.159786950732357,
+   "calls": 1.2210386151797603
+  },
+  {
+   "ratio": 2,
+   "detect": 1.0,
+   "plan": "Lower tier first, escalate on a detected loss minus always higher tier",
+   "score": 0.22148246782068354,
+   "score_lo": 0.20329108923785674,
+   "score_hi": 0.23967701754192391,
+   "cost": 0.02796271637816245,
+   "cost_lo": -0.02056947630512333,
+   "cost_hi": 0.07735183793691185
+  },
+  {
+   "ratio": 2,
+   "detect": 1.0,
+   "plan": "Prompt-aware pick, fall back to the other minus always higher tier",
+   "score": 0.22148246782068354,
+   "score_lo": 0.20329108923785674,
+   "score_hi": 0.23967701754192391,
+   "cost": 0.15978695073235685,
+   "cost_lo": 0.1386267457058769,
+   "cost_hi": 0.18153868347249605
+  },
+  {
+   "ratio": 5,
+   "detect": 0.25,
+   "plan": "Always higher tier, no fallback",
+   "score": 0.6462494451841988,
+   "cost": 5.0,
+   "calls": 1.0
+  },
+  {
+   "ratio": 5,
+   "detect": 0.25,
+   "plan": "Lower tier first, escalate on a detected loss",
+   "score": 0.48224589436307147,
+   "cost": 1.6424766977363516,
+   "calls": 1.1284953395472703
+  },
+  {
+   "ratio": 5,
+   "detect": 0.25,
+   "plan": "Global-strength pick, fall back to the other",
+   "score": 0.7032845095428317,
+   "cost": 4.854638260097648,
+   "calls": 1.054815801154017
+  },
+  {
+   "ratio": 5,
+   "detect": 0.25,
+   "plan": "Prompt-aware pick, fall back to the other",
+   "score": 0.7019529516200621,
+   "cost": 4.705059920106525,
+   "calls": 1.0552596537949401
+  },
+  {
+   "ratio": 5,
+   "detect": 0.25,
+   "plan": "Lower tier first, escalate on a detected loss minus always higher tier",
+   "score": -0.1640035508211274,
+   "score_lo": -0.19698181961254316,
+   "score_hi": -0.13215531561461794,
+   "cost": -3.3575233022636484,
+   "cost_lo": -3.387355623140368,
+   "cost_hi": -3.32687517880615
+  },
+  {
+   "ratio": 5,
+   "detect": 0.25,
+   "plan": "Prompt-aware pick, fall back to the other minus always higher tier",
+   "score": 0.0557035064358633,
+   "score_lo": 0.04492012141229954,
+   "score_hi": 0.0665551407807474,
+   "cost": -0.29494007989347537,
+   "cost_lo": -0.340848023997948,
+   "cost_hi": -0.25116226516859314
+  },
+  {
+   "ratio": 5,
+   "detect": 0.5,
+   "plan": "Always higher tier, no fallback",
+   "score": 0.6462494451841988,
+   "cost": 5.0,
+   "calls": 1.0
+  },
+  {
+   "ratio": 5,
+   "detect": 0.5,
+   "plan": "Lower tier first, escalate on a detected loss",
+   "score": 0.6107412339103417,
+   "cost": 2.2849533954727033,
+   "calls": 1.2569906790945407
+  },
+  {
+   "ratio": 5,
+   "detect": 0.5,
+   "plan": "Global-strength pick, fall back to the other",
+   "score": 0.7581003106968487,
+   "cost": 4.9294274300932095,
+   "calls": 1.1096316023080337
+  },
+  {
+   "ratio": 5,
+   "detect": 0.5,
+   "plan": "Prompt-aware pick, fall back to the other",
+   "score": 0.7572126054150022,
+   "cost": 4.795383932534398,
+   "calls": 1.1105193075898803
+  },
+  {
+   "ratio": 5,
+   "detect": 0.5,
+   "plan": "Lower tier first, escalate on a detected loss minus always higher tier",
+   "score": -0.03550821127385708,
+   "score_lo": -0.061943484512158205,
+   "score_hi": -0.007196916056958548,
+   "cost": -2.7150466045272967,
+   "cost_lo": -2.774771013332041,
+   "cost_hi": -2.654714612669484
+  },
+  {
+   "ratio": 5,
+   "detect": 0.5,
+   "plan": "Prompt-aware pick, fall back to the other minus always higher tier",
+   "score": 0.11096316023080337,
+   "score_lo": 0.09892320404408025,
+   "score_hi": 0.12329099747201834,
+   "cost": -0.20461606746560143,
+   "cost_lo": -0.2478186888231277,
+   "cost_hi": -0.1626357760020789
+  },
+  {
+   "ratio": 5,
+   "detect": 0.75,
+   "plan": "Always higher tier, no fallback",
+   "score": 0.6462494451841988,
+   "cost": 5.0,
+   "calls": 1.0
+  },
+  {
+   "ratio": 5,
+   "detect": 0.75,
+   "plan": "Lower tier first, escalate on a detected loss",
+   "score": 0.7392365734576121,
+   "cost": 2.9274300932090545,
+   "calls": 1.385486018641811
+  },
+  {
+   "ratio": 5,
+   "detect": 0.75,
+   "plan": "Global-strength pick, fall back to the other",
+   "score": 0.8129161118508655,
+   "cost": 5.00421660008877,
+   "calls": 1.1644474034620507
+  },
+  {
+   "ratio": 5,
+   "detect": 0.75,
+   "plan": "Prompt-aware pick, fall back to the other",
+   "score": 0.8124722592099423,
+   "cost": 4.885707944962273,
+   "calls": 1.1657789613848202
+  },
+  {
+   "ratio": 5,
+   "detect": 0.75,
+   "plan": "Lower tier first, escalate on a detected loss minus always higher tier",
+   "score": 0.09298712827341322,
+   "score_lo": 0.07126664935086995,
+   "score_hi": 0.11494169269643278,
+   "cost": -2.0725699067909455,
+   "cost_lo": -2.1660743154255693,
+   "cost_hi": -1.9822153044156492
+  },
+  {
+   "ratio": 5,
+   "detect": 0.75,
+   "plan": "Prompt-aware pick, fall back to the other minus always higher tier",
+   "score": 0.16622281402574346,
+   "score_lo": 0.1517506170907461,
+   "score_hi": 0.18148792861593172,
+   "cost": -0.11429205503772748,
+   "cost_lo": -0.159874698689388,
+   "cost_hi": -0.07240427344815549
+  },
+  {
+   "ratio": 5,
+   "detect": 1.0,
+   "plan": "Always higher tier, no fallback",
+   "score": 0.6462494451841988,
+   "cost": 5.0,
+   "calls": 1.0
+  },
+  {
+   "ratio": 5,
+   "detect": 1.0,
+   "plan": "Lower tier first, escalate on a detected loss",
+   "score": 0.8677319130048824,
+   "cost": 3.569906790945406,
+   "calls": 1.5139813581890813
+  },
+  {
+   "ratio": 5,
+   "detect": 1.0,
+   "plan": "Global-strength pick, fall back to the other",
+   "score": 0.8677319130048824,
+   "cost": 5.079005770084332,
+   "calls": 1.2192632046160674
+  },
+  {
+   "ratio": 5,
+   "detect": 1.0,
+   "plan": "Prompt-aware pick, fall back to the other",
+   "score": 0.8677319130048824,
+   "cost": 4.976031957390147,
+   "calls": 1.2210386151797603
+  },
+  {
+   "ratio": 5,
+   "detect": 1.0,
+   "plan": "Lower tier first, escalate on a detected loss minus always higher tier",
+   "score": 0.22148246782068354,
+   "score_lo": 0.20329108923785674,
+   "score_hi": 0.23967701754192391,
+   "cost": -1.430093209054594,
+   "cost_lo": -1.5519052650844403,
+   "cost_hi": -1.3043061250288839
+  },
+  {
+   "ratio": 5,
+   "detect": 1.0,
+   "plan": "Prompt-aware pick, fall back to the other minus always higher tier",
+   "score": 0.22148246782068354,
+   "score_lo": 0.20329108923785674,
+   "score_hi": 0.23967701754192391,
+   "cost": -0.023968042609853527,
+   "cost_lo": -0.07118347560835936,
+   "cost_hi": 0.021183018819214836
+  },
+  {
+   "ratio": 10,
+   "detect": 0.25,
+   "plan": "Always higher tier, no fallback",
+   "score": 0.6462494451841988,
+   "cost": 10.0,
+   "calls": 1.0
+  },
+  {
+   "ratio": 10,
+   "detect": 0.25,
+   "plan": "Lower tier first, escalate on a detected loss",
+   "score": 0.48224589436307147,
+   "cost": 2.2849533954727033,
+   "calls": 1.1284953395472703
+  },
+  {
+   "ratio": 10,
+   "detect": 0.25,
+   "plan": "Global-strength pick, fall back to the other",
+   "score": 0.7032845095428317,
+   "cost": 9.604416333777186,
+   "calls": 1.054815801154017
+  },
+  {
+   "ratio": 10,
+   "detect": 0.25,
+   "plan": "Prompt-aware pick, fall back to the other",
+   "score": 0.7019529516200621,
+   "cost": 9.267310252996005,
+   "calls": 1.0552596537949401
+  },
+  {
+   "ratio": 10,
+   "detect": 0.25,
+   "plan": "Lower tier first, escalate on a detected loss minus always higher tier",
+   "score": -0.1640035508211274,
+   "score_lo": -0.19698181961254316,
+   "score_hi": -0.13215531561461794,
+   "cost": -7.715046604527297,
+   "cost_lo": -7.774711246280736,
+   "cost_hi": -7.6537503576123
+  },
+  {
+   "ratio": 10,
+   "detect": 0.25,
+   "plan": "Prompt-aware pick, fall back to the other minus always higher tier",
+   "score": 0.0557035064358633,
+   "score_lo": 0.04492012141229954,
+   "score_hi": 0.0665551407807474,
+   "cost": -0.7326897470039947,
+   "cost_lo": -0.8356181756107584,
+   "cost_hi": -0.6338009500086916
+  },
+  {
+   "ratio": 10,
+   "detect": 0.5,
+   "plan": "Always higher tier, no fallback",
+   "score": 0.6462494451841988,
+   "cost": 10.0,
+   "calls": 1.0
+  },
+  {
+   "ratio": 10,
+   "detect": 0.5,
+   "plan": "Lower tier first, escalate on a detected loss",
+   "score": 0.6107412339103417,
+   "cost": 3.569906790945406,
+   "calls": 1.2569906790945407
+  },
+  {
+   "ratio": 10,
+   "detect": 0.5,
+   "plan": "Global-strength pick, fall back to the other",
+   "score": 0.7581003106968487,
+   "cost": 9.704172214824679,
+   "calls": 1.1096316023080337
+  },
+  {
+   "ratio": 10,
+   "detect": 0.5,
+   "plan": "Prompt-aware pick, fall back to the other",
+   "score": 0.7572126054150022,
+   "cost": 9.401464713715047,
+   "calls": 1.1105193075898803
+  },
+  {
+   "ratio": 10,
+   "detect": 0.5,
+   "plan": "Lower tier first, escalate on a detected loss minus always higher tier",
+   "score": -0.03550821127385708,
+   "score_lo": -0.061943484512158205,
+   "score_hi": -0.007196916056958548,
+   "cost": -6.4300932090545935,
+   "cost_lo": -6.549542026664082,
+   "cost_hi": -6.309429225338968
+  },
+  {
+   "ratio": 10,
+   "detect": 0.5,
+   "plan": "Prompt-aware pick, fall back to the other minus always higher tier",
+   "score": 0.11096316023080337,
+   "score_lo": 0.09892320404408025,
+   "score_hi": 0.12329099747201834,
+   "cost": -0.5985352862849534,
+   "cost_lo": -0.6919089891999426,
+   "cost_hi": -0.5069318665960055
+  },
+  {
+   "ratio": 10,
+   "detect": 0.75,
+   "plan": "Always higher tier, no fallback",
+   "score": 0.6462494451841988,
+   "cost": 10.0,
+   "calls": 1.0
+  },
+  {
+   "ratio": 10,
+   "detect": 0.75,
+   "plan": "Lower tier first, escalate on a detected loss",
+   "score": 0.7392365734576121,
+   "cost": 4.854860186418109,
+   "calls": 1.385486018641811
+  },
+  {
+   "ratio": 10,
+   "detect": 0.75,
+   "plan": "Global-strength pick, fall back to the other",
+   "score": 0.8129161118508655,
+   "cost": 9.80392809587217,
+   "calls": 1.1644474034620507
+  },
+  {
+   "ratio": 10,
+   "detect": 0.75,
+   "plan": "Prompt-aware pick, fall back to the other",
+   "score": 0.8124722592099423,
+   "cost": 9.535619174434087,
+   "calls": 1.1657789613848202
+  },
+  {
+   "ratio": 10,
+   "detect": 0.75,
+   "plan": "Lower tier first, escalate on a detected loss minus always higher tier",
+   "score": 0.09298712827341322,
+   "score_lo": 0.07126664935086995,
+   "score_hi": 0.11494169269643278,
+   "cost": -5.145139813581891,
+   "cost_lo": -5.3321486308511385,
+   "cost_hi": -4.964430608831299
+  },
+  {
+   "ratio": 10,
+   "detect": 0.75,
+   "plan": "Prompt-aware pick, fall back to the other minus always higher tier",
+   "score": 0.16622281402574346,
+   "score_lo": 0.1517506170907461,
+   "score_hi": 0.18148792861593172,
+   "cost": -0.4643808255659121,
+   "cost_lo": -0.5561283804044386,
+   "cost_hi": -0.3736593670130583
+  },
+  {
+   "ratio": 10,
+   "detect": 1.0,
+   "plan": "Always higher tier, no fallback",
+   "score": 0.6462494451841988,
+   "cost": 10.0,
+   "calls": 1.0
+  },
+  {
+   "ratio": 10,
+   "detect": 1.0,
+   "plan": "Lower tier first, escalate on a detected loss",
+   "score": 0.8677319130048824,
+   "cost": 6.139813581890812,
+   "calls": 1.5139813581890813
+  },
+  {
+   "ratio": 10,
+   "detect": 1.0,
+   "plan": "Global-strength pick, fall back to the other",
+   "score": 0.8677319130048824,
+   "cost": 9.903683976919663,
+   "calls": 1.2192632046160674
+  },
+  {
+   "ratio": 10,
+   "detect": 1.0,
+   "plan": "Prompt-aware pick, fall back to the other",
+   "score": 0.8677319130048824,
+   "cost": 9.66977363515313,
+   "calls": 1.2210386151797603
+  },
+  {
+   "ratio": 10,
+   "detect": 1.0,
+   "plan": "Lower tier first, escalate on a detected loss minus always higher tier",
+   "score": 0.22148246782068354,
+   "score_lo": 0.20329108923785674,
+   "score_hi": 0.23967701754192391,
+   "cost": -3.860186418109188,
+   "cost_lo": -4.107705139765554,
+   "cost_hi": -3.6192082101300276
+  },
+  {
+   "ratio": 10,
+   "detect": 1.0,
+   "plan": "Prompt-aware pick, fall back to the other minus always higher tier",
+   "score": 0.22148246782068354,
+   "score_lo": 0.20329108923785674,
+   "score_hi": 0.23967701754192391,
+   "cost": -0.33022636484687085,
+   "cost_lo": -0.4281979837456144,
+   "cost_hi": -0.23944657485293314
+  }
+ ],
+ "ask_both": [
+  {
+   "budget": 0.05,
+   "gate": "prompt",
+   "score": 0.6174702818218245,
+   "calls": 1.05
+  },
+  {
+   "budget": 0.05,
+   "gate": "global",
+   "score": 0.6161346333644985,
+   "calls": 1.05
+  },
+  {
+   "budget": 0.05,
+   "gate": "prompt minus global",
+   "score": 0.0013356484573260317,
+   "score_lo": -0.00405211072154117,
+   "score_hi": 0.0067259580268356775,
+   "calls": 1.05
+  },
+  {
+   "budget": 0.1,
+   "gate": "prompt",
+   "score": 0.633765193001202,
+   "calls": 1.1
+  },
+  {
+   "budget": 0.1,
+   "gate": "global",
+   "score": 0.6301589421664218,
+   "calls": 1.1
+  },
+  {
+   "budget": 0.1,
+   "gate": "prompt minus global",
+   "score": 0.0036062508347802858,
+   "score_lo": -0.0017400275179888217,
+   "score_hi": 0.00858902214280121,
+   "calls": 1.1
+  },
+  {
+   "budget": 0.2,
+   "gate": "prompt",
+   "score": 0.6638172832910378,
+   "calls": 1.2
+  },
+  {
+   "budget": 0.2,
+   "gate": "global",
+   "score": 0.6628823293709096,
+   "calls": 1.2
+  },
+  {
+   "budget": 0.2,
+   "gate": "prompt minus global",
+   "score": 0.0009349539201282223,
+   "score_lo": -0.003860734608957711,
+   "score_hi": 0.00575629249533898,
+   "calls": 1.2
+  },
+  {
+   "budget": 0.3,
+   "gate": "prompt",
+   "score": 0.6909309469747562,
+   "calls": 1.3
+  },
+  {
+   "budget": 0.3,
+   "gate": "global",
+   "score": 0.6914652063576866,
+   "calls": 1.3
+  },
+  {
+   "budget": 0.3,
+   "gate": "prompt minus global",
+   "score": -0.0005342593829304127,
+   "score_lo": -0.005268170130745427,
+   "score_hi": 0.004207682522372727,
+   "calls": 1.3
+  },
+  {
+   "budget": 0.5,
+   "gate": "prompt",
+   "score": 0.7427541071190062,
+   "calls": 1.5
+  },
+  {
+   "budget": 0.5,
+   "gate": "global",
+   "score": 0.7426205422732737,
+   "calls": 1.5
+  },
+  {
+   "budget": 0.5,
+   "gate": "prompt minus global",
+   "score": 0.00013356484573260317,
+   "score_lo": -0.0039237308072410165,
+   "score_hi": 0.004342648698720254,
+   "calls": 1.5
+  }
+ ]
+}

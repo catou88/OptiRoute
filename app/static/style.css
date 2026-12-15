@@ -333,3 +333,15 @@ main > .close { display: grid; justify-items: center; padding-bottom: clamp(80px
   html { scroll-behavior: auto; }
   *, ::before, ::after { transition-duration: .01ms !important; transition-delay: 0s !important; animation: none !important; }
 }
+
+.fallback { margin-top: 40px; }
+.fallback .outcome h3 { margin-top: 44px; }
+.fallback .chart { max-width: 560px; }
+.answer .chain { font-size: .94rem; }
+.answer .chain b { font-weight: 580; }
+.chart .curve.blue { stroke: var(--blue); } .chart .point.blue { fill: var(--blue); }
+.chart .curve.steel { stroke: var(--steel); } .chart .point.steel { fill: var(--steel); }
+.chart .curve.dashed { stroke-dasharray: 5 4; }
+.chart .point.on { stroke: #fff; stroke-width: 1.5; }
+.fallback table .key { display: inline-block; width: .8em; height: .8em; margin: 0 .4em 0 0; padding: 0; border: 0; vertical-align: -1px; }
+.key.blue { background: var(--blue); }
