@@ -51,16 +51,8 @@
 <p>No single LLM gives the preferred answer to every prompt. Our users are developers and product managers who can call several models and want to maximize the share of answers their users prefer. Their decision: <b>for an incoming prompt and two candidate models, which one should answer?</b> The decision is made before either model responds, so only the prompt and the model identities may be used. The natural baseline is the policy most teams already use: <b>always pick the model that is stronger overall</b>. Our question is whether a prompt-aware predictive model beats that baseline by enough to matter, and, after feedback, how the answer changes when the system can <i>fall back</i> to the other model.</p>
 
 <h2>2. Data</h2>
-<p>We use the public Chatbot Arena human-preference release (pinned revision, verified by SHA-256). Each row is a prompt, two anonymous chatbots, their answers and one human vote: A wins, B wins or tie. We never use the answers as inputs, because a router has to decide before they exist.</p>
-<p class="cap">Table 1. Data cleaning and prompt grouping.</p>
-<table>
-<thead><tr><th>Step</th><th class="n">Rows</th><th>Notes</th></tr></thead>
-<tbody>
-<tr><td>Raw release</td><td class="n">57,477</td><td>64 chatbots; 1,273 of 2,016 possible pairs observed (median 17 rows per pair)</td></tr>
-<tr><td>Single-turn prompts kept</td><td class="n">49,938</td><td>7,539 multi-turn rows dropped; 0 invalid labels, 0 self-pairs</td></tr>
-<tr><td>Eligible chatbots only</td><td class="n">49,847</td><td>&ge;100 training votes and &ge;5 opponents; one model (91 rows) excluded</td></tr>
-<tr><td>Prompt groups (near-duplicates merged)</td><td class="n">39,708</td><td>character 4-gram TF-IDF cosine &ge; 0.8; cutoffs 0.7 / 0.9 give 37,570 / 41,101</td></tr>
-</tbody></table>
+<p>We use the public Chatbot Arena human-preference release (pinned revision, verified by SHA-256). Each row is a prompt, two anonymous chatbots, their answers and one human vote: A wins, B wins or tie. We never use the answers as inputs, because a router has to decide before they exist. Of 57,477 rows, 49,938 are single-turn, and 49,847 involve the 63 chatbots with enough training votes. Near-duplicate prompts are merged into 39,708 prompt groups (Table A1).</p>
+
 <p>Outcomes are balanced (A 34.7%, B 34.0%, tie 31.3%), so there is no strong position bias. We split <b>by prompt group</b> (70/15/15, seed 242) so that the same or a near-identical prompt never appears in two splits: 34,838 training, 7,522 validation and 7,487 test comparisons. Training rows carry a grouped 3-fold label for cross-validation.</p>
 
 <h2>3. Predictive analysis</h2>
@@ -69,18 +61,10 @@
 <h3>Models</h3>
 <p>Every model outputs P(A wins), P(B wins), P(tie). <b>Baseline 1</b> predicts the training outcome frequencies. <b>Baseline 2</b> is a <i>global Davidson</i> model, a Bradley&ndash;Terry model with ties, with one strength per chatbot and no prompt information. The four compared families are: <b>prompt-aware Davidson</b> (each chatbot&rsquo;s strength is linear in the prompt features); <b>multinomial logistic regression</b> with chatbot &times; feature interactions; <b>gradient boosting</b> (histogram GBM, chatbot IDs as categorical); and a <b>random forest</b>. The classifiers are trained on both A/B orders and averaged, so swapping A and B swaps the probabilities exactly. Hyperparameters were tuned by grouped 3-fold CV on training data with log loss; probabilities were temperature-calibrated on validation.</p>
 <h3>Model selection rule (fixed before seeing results)</h3>
-<p>Keep candidates whose validation log loss is no worse than global Davidson; keep those whose routing score is within one standard error of the best; then choose the simplest (Davidson &lt; logistic &lt; boosting &lt; forest; eng before eng_text). This chose <b>logistic regression with eng features</b>. Logistic + eng_text had the highest validation routing score, but it was within one standard error and more complex.</p>
-<p class="cap">Table 2. Validation log loss of the 12 candidate models (lower is better).</p>
-<table>
-<thead><tr><th>Validation log loss (7,522 rows)</th><th class="n">ids only</th><th class="n">+ 18 prompt features</th><th class="n">+ prompt text</th></tr></thead>
-<tbody>
-<tr><td>Davidson (one strength per chatbot)</td><td class="n">1.0453 (baseline)</td><td class="n">1.0434</td><td class="n">1.0433</td></tr>
-<tr class="hl"><td>Logistic regression</td><td class="n">1.0458</td><td class="n"><b>1.0429 (selected)</b></td><td class="n">1.0374</td></tr>
-<tr><td>Gradient boosting</td><td class="n">1.0445</td><td class="n">1.0400</td><td class="n">1.0368</td></tr>
-<tr><td>Random forest</td><td class="n">1.0504</td><td class="n">1.0494</td><td class="n">1.0606</td></tr>
-</tbody></table>
+<p>Keep candidates whose validation log loss is no worse than global Davidson; keep those whose routing score is within one standard error of the best; then choose the simplest (Davidson &lt; logistic &lt; boosting &lt; forest; eng before eng_text). This chose <b>logistic regression with eng features</b> (validation log loss 1.0429, against 1.0453 for the global Davidson baseline; all 12 candidates are in Table A2). Logistic + eng_text had the highest validation routing score, but it was within one standard error and more complex.</p>
+
 <h3>Test-set prediction quality</h3>
-<p class="cap">Table 3. Prediction quality on the held-out test set against both baselines.</p>
+<p class="cap">Table 1. Prediction quality on the held-out test set against both baselines.</p>
 <table>
 <thead><tr><th>Predictor (7,487 test rows)</th><th class="n">Log loss</th><th class="n">Balanced acc.</th><th class="n">Calib. error (ECE)</th><th class="n">F1: A / B / tie</th><th class="n">Tie recall</th></tr></thead>
 <tbody>
@@ -93,7 +77,7 @@
 <h2>4. Decision analysis</h2>
 <h3>Policies and score</h3>
 <p>A policy picks one of the two chatbots in each test comparison. It scores 1 if that chatbot won the vote, 0.5 for a tie and 0 for a loss. Because the tie term is shared, the prompt-aware policy simply picks the model with the higher predicted P(win). All policies are scored on the same rows, and the gain over the baseline is the paired difference with a 95% <b>cluster bootstrap</b> interval (5,000 resamples of prompt groups). The prompt-aware gain was fixed in advance as the primary result. The test set was used once, protected by a hash receipt.</p>
-<p class="cap">Table 4. Routing policies on the test set; gain over the stronger-model baseline in points per 100 comparisons.</p>
+<p class="cap">Table 2. Routing policies on the test set; gain over the stronger-model baseline in points per 100 comparisons.</p>
 <table>
 <thead><tr><th>Policy (test, n = 7,487)</th><th class="n">Score / 100</th><th class="n">Picks the loser</th><th class="n">Switched vs. baseline</th><th class="n">Gain / 100 (95% CI)</th></tr></thead>
 <tbody>
@@ -106,7 +90,7 @@
 <p>A variant that switches only when confident (threshold tuned on validation) chose &tau; = 0 and makes the same picks. Simple prompt rules (length, task category) do <i>worse</i> than the baseline. The prompt-aware model changes the baseline&rsquo;s pick on 691 comparisons (9.2%), and on those rows its pick scores 0.501 against 0.499: the switches are coin flips. <b>The test has 80% power to detect a gain of 0.8 points per 100</b>, so we can rule out large gains but not small ones. Confirming a gain of about +0.5 would take roughly 2.5&times; more test votes (~19,000).</p>
 
 <h3>Sensitivity analysis</h3>
-<p class="cap">Table 5. Sensitivity analysis.</p>
+<p class="cap">Table 3. Sensitivity analysis.</p>
 <table>
 <thead><tr><th>Assumption changed</th><th>Result</th><th>Changes the decision?</th></tr></thead>
 <tbody>
@@ -137,7 +121,7 @@
 <p><b>Modelling the fallback.</b> The data has one vote per prompt, so we use it as the stand-in for &ldquo;the user was not satisfied&rdquo;: the first answer is bad if it lost the vote. A share <i>r</i> of bad answers is <i>noticed</i>. A noticed bad answer triggers a second call to the other model, the user sees both answers and keeps the preferred one, so the request ends with the winner. A request then scores <i>u</i> + <i>r</i>&middot;1[loss] and costs <i>c</i>(first) + <i>r</i>&middot;1[loss]&middot;<i>c</i>(second). We vary <i>r</i> from 0.25 to 1 and the cost ratio from 2&times; to 10&times;.</p>
 
 <h3>(a) Does the router still matter when a fallback exists?</h3>
-<p class="cap">Table 6. Reactive fallback on all 7,487 test comparisons.</p>
+<p class="cap">Table 4. Reactive fallback on all 7,487 test comparisons.</p>
 <table>
 <thead><tr><th>Bad answers noticed (<i>r</i>)</th><th class="n">Start with stronger model</th><th class="n">Start with router&rsquo;s pick</th><th class="n">Difference / 100 (95% CI)</th><th class="n">Second calls</th></tr></thead>
 <tbody>
@@ -151,7 +135,7 @@
 
 <h3>(b) Cost-aware cascade: start cheap, escalate on a bad answer</h3>
 <p>On the 2,253 test comparisons between a higher-tier model (GPT-4 and full Claude 1/2) and a lower-tier model, we compare <b>always paying for the higher tier</b> with fallback plans. At a 5&times; cost ratio:</p>
-<div class="two"><div><p class="cap">Table 7. Cost-aware cascade on 2,253 cross-tier test comparisons.</p>
+<div class="two"><div><p class="cap">Table 5. Cost-aware cascade on 2,253 cross-tier test comparisons.</p>
 <table>
 <thead><tr><th>Plan (cost ratio 5&times;)</th><th class="n"><i>r</i></th><th class="n">Score / 100</th><th class="n">Cost / request</th></tr></thead>
 <tbody>
@@ -181,7 +165,7 @@
 <p>Results apply to choosing between the two chatbots Arena showed, under Arena&rsquo;s prompt mix and 2023&ndash;24 model versions. Votes reflect preference, not correctness. Task categories come from keyword rules. The fallback analysis assumes the second answer is seen alongside the first and that a noticed failure equals a lost vote; real detection is imperfect and may be correlated with prompt type. A stronger prompt representation (e.g., a fine-tuned LLM as in P2L, trained on far more votes) might find the small gains our test cannot detect. <b>Conclusion:</b> with 50k votes and interpretable prompt features, a prompt-aware router does not beat always using the stronger model, while a fallback strategy is a much larger and more reliable lever on both quality and cost.</p>
 
 <h2>8. Changes since the presentation</h2>
-<p class="cap">Table 8. Presentation feedback and the changes made.</p>
+<p class="cap">Table 6. Presentation feedback and the changes made.</p>
 <table>
 <thead><tr><th>Feedback</th><th>Change</th></tr></thead>
 <tbody>
@@ -208,7 +192,25 @@
 <div class="pb"></div>
 <h1 style="font-size:17pt">Appendix</h1>
 
-<h2>A. Features, tuning grids and reproducibility</h2>
+<h2>A. Data, models, tuning grids and reproducibility</h2>
+<p class="cap">Table A1. Data cleaning and prompt grouping.</p>
+<table>
+<thead><tr><th>Step</th><th class="n">Rows</th><th>Notes</th></tr></thead>
+<tbody>
+<tr><td>Raw release</td><td class="n">57,477</td><td>64 chatbots; 1,273 of 2,016 possible pairs observed (median 17 rows per pair)</td></tr>
+<tr><td>Single-turn prompts kept</td><td class="n">49,938</td><td>7,539 multi-turn rows dropped; 0 invalid labels, 0 self-pairs</td></tr>
+<tr><td>Eligible chatbots only</td><td class="n">49,847</td><td>&ge;100 training votes and &ge;5 opponents; one model (91 rows) excluded</td></tr>
+<tr><td>Prompt groups (near-duplicates merged)</td><td class="n">39,708</td><td>character 4-gram TF-IDF cosine &ge; 0.8; cutoffs 0.7 / 0.9 give 37,570 / 41,101</td></tr>
+</tbody></table>
+<p class="cap">Table A2. Validation log loss of the 12 candidate models (lower is better).</p>
+<table>
+<thead><tr><th>Validation log loss (7,522 rows)</th><th class="n">ids only</th><th class="n">+ 18 prompt features</th><th class="n">+ prompt text</th></tr></thead>
+<tbody>
+<tr><td>Davidson (one strength per chatbot)</td><td class="n">1.0453 (baseline)</td><td class="n">1.0434</td><td class="n">1.0433</td></tr>
+<tr class="hl"><td>Logistic regression</td><td class="n">1.0458</td><td class="n"><b>1.0429 (selected)</b></td><td class="n">1.0374</td></tr>
+<tr><td>Gradient boosting</td><td class="n">1.0445</td><td class="n">1.0400</td><td class="n">1.0368</td></tr>
+<tr><td>Random forest</td><td class="n">1.0504</td><td class="n">1.0494</td><td class="n">1.0606</td></tr>
+</tbody></table>
 <table>
 <thead><tr><th>#</th><th>Engineered prompt feature</th><th>#</th><th>Engineered prompt feature</th></tr></thead>
 <tbody>
